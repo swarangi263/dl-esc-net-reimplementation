@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "escnet-repro"
+version = "0.1.0"
+description = "Student group project for studying and reimplementing ESC-Net"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy",
+  "pillow",
+  "pyyaml",
+  "torch",
+  "torchvision",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

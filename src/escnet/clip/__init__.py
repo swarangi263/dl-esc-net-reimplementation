@@ -1,0 +1,1 @@
+"""CLIP-related components."""
