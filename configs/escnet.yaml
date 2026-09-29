@@ -1,0 +1,97 @@
+# ============================================================
+# ESC-Net Reimplementation Configuration
+# ============================================================
+
+project:
+  name: "ESC-Net"
+  seed: 42
+
+
+# ============================================================
+# Dataset
+# ============================================================
+
+data:
+  dataset: "coco_stuff164k"
+
+  root: "/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k"
+
+  train_images: "images/train2017"
+  train_masks: "annotations/train2017"
+
+  val_images: "images/val2017"
+  val_masks: "annotations/val2017"
+
+  num_classes: 171
+
+  ignore_index: 255
+
+  image_size: 336
+
+
+# ============================================================
+# CLIP
+# ============================================================
+
+clip:
+  # Supported:
+  #   ViT-B/16
+  #   ViT-L/14
+  backbone: "ViT-L/14"
+
+  implementation: "openai_clip"
+
+  prompt_template: "A photo of a {}"
+
+  # ESC-Net follows CAT-Seg by fine-tuning CLIP
+  # attention layers while keeping the remaining
+  # CLIP parameters frozen.
+  fine_tune_attention: true
+
+  # Normalize F_v and F_l before dot product so
+  # correlation is cosine similarity (Eq. 1).
+  normalize_features: true
+
+
+# ============================================================
+# Vision-Language Correlation
+# ============================================================
+
+correlation:
+  method: "cosine"
+
+  # No softmax here.
+  # PPG performs its own softmax / thresholding downstream.
+  apply_softmax: false
+
+
+# ============================================================
+# PPG
+# ============================================================
+
+ppg:
+  # Paper uses 5 generated objects / pseudo prompts.
+  num_objects: 5
+
+
+# ============================================================
+# ESC blocks
+# ============================================================
+
+esc:
+  # Paper uses four ESC blocks.
+  num_blocks: 4
+
+
+# ============================================================
+# Optimization
+# ============================================================
+
+optimizer:
+  type: "AdamW"
+
+  # CLIP encoder + SAM blocks
+  lr_pretrained: 0.000002
+
+  # Newly introduced ESC-Net components
+  lr_new: 0.0002

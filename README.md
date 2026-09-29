@@ -1,72 +1,387 @@
 # ESC-Net Reimplementation
+---
 
-We are students in the Master of Science in Artificial Intelligence (MSAI) program at Nanyang Technological University (NTU), Singapore.
+## 1. NSCC Environment Setup
 
-This repository was created as part of our group project to reimplement and study the ESC-Net paper.
-
-Paper: <https://arxiv.org/abs/2411.14723>
-
-This is an academic group project whose purpose is to understand, reproduce, and reimplement ESC-Net. It is not the official ESC-Net implementation, and the implementation is not complete. Each group member is responsible for studying the relevant portions of the paper and determining how to implement their assigned component.
-
-## Team Responsibilities
-
-| Member | Main Responsibility |
-|--------|---------------------|
-| Member 1 | Data + CLIP feature pipeline |
-| Member 2 | Pseudo-Prompt Generator (PPG) |
-| Member 3 | SAM decoder + Vision-Language Fusion (VLF) |
-| Member 4 | Training, evaluation, experiments, and integration |
-
-## Repository Structure
-
-- `src/escnet/data`: Dataset and preprocessing work.
-- `src/escnet/clip`: CLIP-related components.
-- `src/escnet/ppg`: Pseudo-Prompt Generator work.
-- `src/escnet/models`: ESC-Net architecture, SAM-related components, VLF, decoder, and related model work.
-- `src/escnet/training`: Training-related code.
-- `src/escnet/evaluation`: Evaluation and metrics.
-- `src/escnet/utils`: Shared utilities created by the team when needed.
-- `configs`: Experiment and configuration files created as needed.
-- `scripts`: Training, evaluation, and experiment entry points created later by the team.
-- `tests`: Unit and integration tests created as implementation progresses.
-- `docs`: Project documentation created as needed.
-- `data`: Local datasets. Never committed.
-- `checkpoints`: Model checkpoints. Never committed.
-- `outputs`: Experiment outputs. Never committed.
-
-## Setup
+Go to the project directory:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pip install -e .
+cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
 ```
 
-The group will select any CLIP- or SAM-specific packages while implementing the paper.
+Load Miniforge and activate the ESC-Net environment:
 
-## Development Workflow
+```bash
+module purge
+module load miniforge3
 
-Suggested branches are `feat/data-clip`, `feat/ppg`, `feat/sam-vlf`, and `feat/train-eval`.
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+```
 
-1. Pull the latest `main` branch.
-2. Create or update your feature branch.
-3. Work primarily in your assigned component.
-4. Commit small, logical changes.
-5. Push your branch.
-6. Open a pull request.
-7. Review the changes before merging into `main`.
+Add the project root to `PYTHONPATH`:
 
-## Project Status
+```bash
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+```
 
-- [ ] Read and understand ESC-Net paper
-- [ ] Dataset and CLIP pipeline
-- [ ] Pseudo-Prompt Generator
-- [ ] SAM / ESC architecture
-- [ ] Vision-Language Fusion
-- [ ] Segmentation output
-- [ ] Training pipeline
-- [ ] Evaluation pipeline
-- [ ] End-to-end reproduction
-- [ ] Experiments / ablations
-- [ ] Final report and presentation
+The tested environment is:
+
+```text
+PyTorch: 2.11.0+cu128
+CUDA:   12.8
+GPU:    NVIDIA A100-SXM4-40GB
+```
+
+Check the environment:
+
+```bash
+python - <<'PY'
+import torch
+import clip
+
+print("Torch:", torch.__version__)
+print("Torch CUDA:", torch.version.cuda)
+print("CUDA available:", torch.cuda.is_available())
+
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0))
+
+print("CLIP import: OK")
+print("ViT-B/16 available:", "ViT-B/16" in clip.available_models())
+print("ViT-L/14 available:", "ViT-L/14" in clip.available_models())
+PY
+```
+
+---
+
+## 2. Install Dependencies
+
+The project dependencies are listed in:
+
+```text
+requirements.txt
+```
+
+Activate the environment first:
+
+```bash
+module purge
+module load miniforge3
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+```
+
+Then install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+The current requirements include:
+
+```text
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+OpenAI CLIP
+numpy
+Pillow
+matplotlib
+PyYAML
+tqdm
+```
+
+If PyTorch needs to be reinstalled separately with CUDA 12.8:
+
+```bash
+python -m pip uninstall -y torch torchvision
+
+python -m pip install \
+torch==2.11.0 \
+torchvision==0.26.0 \
+--index-url https://download.pytorch.org/whl/cu128
+```
+
+---
+
+## 3. Download COCO-Stuff 164K
+
+Create the data directory:
+
+```bash
+cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+
+mkdir -p data/coco_stuff164k
+cd data/coco_stuff164k
+```
+
+Download COCO 2017 train images:
+
+```bash
+wget \
+http://images.cocodataset.org/zips/train2017.zip
+```
+
+Download COCO 2017 validation images:
+
+```bash
+wget \
+http://images.cocodataset.org/zips/val2017.zip
+```
+
+Download COCO-Stuff semantic annotations:
+
+```bash
+wget \
+http://calvin.inf.ed.ac.uk/wp-content/uploads/data/cocostuffdataset/stuffthingmaps_trainval2017.zip
+```
+
+Verify the archives:
+
+```bash
+unzip -t train2017.zip
+
+unzip -t val2017.zip
+
+unzip -t stuffthingmaps_trainval2017.zip
+```
+
+Extract the image archives:
+
+```bash
+mkdir -p images
+mkdir -p annotations
+
+unzip -nq train2017.zip -d images
+
+unzip -nq val2017.zip -d images
+```
+
+Extract the semantic masks:
+
+```bash
+unzip -nq \
+stuffthingmaps_trainval2017.zip \
+-d annotations
+```
+
+Expected layout:
+
+```text
+data/coco_stuff164k/
+├── images/
+│   ├── train2017/
+│   └── val2017/
+└── annotations/
+    ├── train2017/
+    └── val2017/
+```
+
+Check the sample counts:
+
+```bash
+find images/train2017 -name "*.jpg" | wc -l
+
+find images/val2017 -name "*.jpg" | wc -l
+
+find annotations/train2017 -name "*.png" | wc -l
+
+find annotations/val2017 -name "*.png" | wc -l
+```
+
+Expected:
+
+```text
+118287
+5000
+118287
+5000
+```
+
+---
+
+## 4. Scripts
+
+The main scripts are:
+
+```text
+scripts/
+├── inspect_coco.py
+├── test_dataloader.py
+├── test_clip_text.py
+├── test_clip_vision.py
+├── test_correlation.py
+├── visualize_correlation.py
+└── test_vision_language_pipeline.py
+```
+
+Before running scripts:
+
+```bash
+cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+
+module purge
+module load miniforge3
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PWD:${PYTHONPATH:-}"
+```
+
+### Inspect COCO-Stuff
+
+```bash
+python scripts/inspect_coco.py
+```
+
+### Test DataLoader
+
+```bash
+python scripts/test_dataloader.py \
+    --data-root data/coco_stuff164k \
+    --image-size 336 \
+    --batch-size 8 \
+    --num-workers 4
+```
+
+### Test CLIP Text Encoder
+
+```bash
+python scripts/test_clip_text.py \
+    --model "ViT-B/16" \
+    --fine-tune-attention
+```
+
+### Test CLIP Spatial Vision Encoder
+
+```bash
+python scripts/test_clip_vision.py \
+    --data-root data/coco_stuff164k \
+    --model "ViT-B/16" \
+    --image-size 336 \
+    --batch-size 2 \
+    --num-workers 2
+```
+
+### Test Vision-Language Correlation
+
+```bash
+python scripts/test_correlation.py \
+    --data-root data/coco_stuff164k \
+    --model "ViT-B/16" \
+    --image-size 336 \
+    --batch-size 2 \
+    --num-workers 2
+```
+
+### Visualize Correlation Maps
+
+```bash
+python scripts/visualize_correlation.py \
+    --data-root data/coco_stuff164k \
+    --split val \
+    --sample-index 0 \
+    --model "ViT-B/16" \
+    --image-size 336 \
+    --max-classes 6 \
+    --output-dir outputs/correlation_vis
+```
+
+### Test Full ViT-B/16 Pipeline
+
+```bash
+python scripts/test_vision_language_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --model "ViT-B/16" \
+    --image-size 336 \
+    --batch-size 2 \
+    --num-workers 2
+```
+
+### Test Full ViT-L/14 Pipeline
+
+```bash
+python scripts/test_vision_language_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --model "ViT-L/14" \
+    --image-size 336 \
+    --batch-size 1 \
+    --num-workers 2
+```
+
+---
+
+## 5. PBS Jobs
+
+The available PBS jobs are:
+
+```text
+jobs/
+├── test_clip_text.pbs
+├── test_clip_vision.pbs
+├── test_correlation.pbs
+├── visualize_correlation.pbs
+├── test_pipeline.pbs
+└── test_pipeline_vitl14.pbs
+```
+
+Submit the jobs from the project root:
+
+```bash
+cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+```
+
+### CLIP Text Test
+
+```bash
+qsub jobs/test_clip_text.pbs
+```
+
+### CLIP Vision Test
+
+```bash
+qsub jobs/test_clip_vision.pbs
+```
+
+### Correlation Test
+
+```bash
+qsub jobs/test_correlation.pbs
+```
+
+### Correlation Visualization
+
+```bash
+qsub jobs/visualize_correlation.pbs
+```
+
+### Full ViT-B/16 Pipeline
+
+```bash
+qsub jobs/test_pipeline.pbs
+```
+
+### Full ViT-L/14 Pipeline
+
+```bash
+qsub jobs/test_pipeline_vitl14.pbs
+```
+
+Check submitted jobs:
+
+```bash
+qstat -u $USER
+```
+
+---
+
+## 6. Recommended Run Order
+
+Run the tests in this order:
+
+```text
+1. test_dataloader.py
+2. test_clip_text.pbs
+3. test_clip_vision.pbs
+4. test_correlation.pbs
+5. visualize_correlation.pbs
+6. test_pipeline.pbs
+7. test_pipeline_vitl14.pbs
+```

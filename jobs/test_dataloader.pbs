@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N escnet_loader_test
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -l walltime=00:30:00
+#PBS -j oe
+#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/test_dataloader.log
+set -euo pipefail
+
+PROJECT_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+
+echo "========================================"
+echo "ESC-Net DataLoader Test"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "Python:"
+which python
+
+echo
+echo "Running DataLoader test..."
+echo
+
+python scripts/test_dataloader.py \
+    --data-root "$DATA_ROOT" \
+    --image-size 336 \
+    --batch-size 8 \
+    --num-workers 4 \
+    --num-batches 20
+
+echo
+echo "Finished: $(date)"

@@ -1,0 +1,59 @@
+#!/bin/bash
+#PBS -N coco_masks
+#PBS -q normal
+#PBS -l select=1:ncpus=4:mem=8gb
+#PBS -l walltime=01:00:00
+#PBS -j oe
+
+set -euo pipefail
+
+DATA_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
+
+echo "========================================"
+echo "COCO-Stuff annotation extraction"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo "Root: ${DATA_ROOT}"
+echo
+
+mkdir -p "${DATA_ROOT}/annotations"
+
+echo "Checking annotation archive..."
+
+unzip -tq \
+    "${DATA_ROOT}/downloads/stuffthingmaps_trainval2017.zip"
+
+echo "Archive OK."
+echo
+
+echo "Extracting annotations..."
+
+unzip -oq \
+    "${DATA_ROOT}/downloads/stuffthingmaps_trainval2017.zip" \
+    -d "${DATA_ROOT}/annotations/"
+
+echo
+echo "Extraction complete."
+echo
+
+echo "========================================"
+echo "Checking counts"
+echo "========================================"
+
+echo -n "Train masks: "
+find "${DATA_ROOT}/annotations/train2017" \
+    -maxdepth 1 \
+    -type f \
+    -name "*.png" \
+    | wc -l
+
+echo -n "Val masks: "
+find "${DATA_ROOT}/annotations/val2017" \
+    -maxdepth 1 \
+    -type f \
+    -name "*.png" \
+    | wc -l
+
+echo
+echo "Finished: $(date)"

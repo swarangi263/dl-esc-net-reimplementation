@@ -1,0 +1,82 @@
+#!/bin/bash
+#PBS -N coco_extract
+#PBS -q normal
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -l walltime=12:00:00
+#PBS -j oe
+#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/coco_extract.log
+
+set -e
+
+DATA_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
+
+echo "========================================"
+echo "COCO-Stuff extraction"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo "Data root: ${DATA_ROOT}"
+echo "========================================"
+
+mkdir -p \
+    ${DATA_ROOT}/images \
+    ${DATA_ROOT}/annotations
+
+echo
+echo "Extracting train2017..."
+
+unzip -q \
+    ${DATA_ROOT}/downloads/train2017.zip \
+    -d ${DATA_ROOT}/images/
+
+echo "Train images extracted."
+
+echo
+echo "Extracting val2017..."
+
+unzip -q \
+    ${DATA_ROOT}/downloads/val2017.zip \
+    -d ${DATA_ROOT}/images/
+
+echo "Validation images extracted."
+
+echo
+echo "Extracting COCO-Stuff annotations..."
+
+unzip -q \
+    ${DATA_ROOT}/downloads/stuffthingmaps_trainval2017.zip \
+    -d ${DATA_ROOT}/annotations/
+
+echo
+echo "========================================"
+echo "Extraction finished"
+echo "End: $(date)"
+echo "========================================"
+
+echo
+echo "Training images:"
+find ${DATA_ROOT}/images/train2017 \
+    -maxdepth 1 \
+    -name "*.jpg" \
+    | wc -l
+
+echo
+echo "Training masks:"
+find ${DATA_ROOT}/annotations/train2017 \
+    -maxdepth 1 \
+    -name "*.png" \
+    | wc -l
+
+echo
+echo "Validation images:"
+find ${DATA_ROOT}/images/val2017 \
+    -maxdepth 1 \
+    -name "*.jpg" \
+    | wc -l
+
+echo
+echo "Validation masks:"
+find ${DATA_ROOT}/annotations/val2017 \
+    -maxdepth 1 \
+    -name "*.png" \
+    | wc -l
