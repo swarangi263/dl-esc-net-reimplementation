@@ -1,46 +1,142 @@
-# Python environments and caches
-.venv/
-venv/
-env/
+# ============================================================
+# Python
+# ============================================================
+
 __pycache__/
 *.py[cod]
 *$py.class
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+*.so
 
-# Packaging
-build/
-dist/
-*.egg-info/
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
 
-# Environment and secrets
-.env
-.env.*
-!.env.example
+# ============================================================
+# Conda / local environment metadata
+# ============================================================
 
-# Local data and generated artifacts
-data/*
-!data/README.md
-checkpoints/*
-!checkpoints/.gitkeep
-outputs/*
-!outputs/.gitkeep
-wandb/
-runs/
-logs/
+.conda/
+conda-meta/
 
-# Model weights
+# ============================================================
+# IDE / editor files
+# ============================================================
+
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ============================================================
+# OS files
+# ============================================================
+
+.DS_Store
+Thumbs.db
+
+# ============================================================
+# Datasets
+# ============================================================
+
+data/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# ============================================================
+# Model checkpoints / pretrained weights
+# ============================================================
+
+checkpoints/
+weights/
 *.pt
 *.pth
 *.ckpt
 *.bin
 *.safetensors
 
-# Editors and operating systems
-.DS_Store
-.idea/
-.vscode/
+# ============================================================
+# Outputs / visualizations / logs
+# ============================================================
 
+outputs/
+results/
+logs/
+wandb/
+runs/
+data/
+
+*.log
+*.out
+*.err
+
+# PBS output files
+*.o[0-9]*
+*.e[0-9]*
+
+# ============================================================
+# Cache files
+# ============================================================
+
+.cache/
+.cache/
+*.cache
+
+# Hugging Face / Torch / CLIP caches if placed in repo
+hf_cache/
+torch_cache/
+clip_cache/
+
+# ============================================================
+# Jupyter
+# ============================================================
+
+.ipynb_checkpoints/
+
+# ============================================================
+# Testing / coverage
+# ============================================================
+
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# Temporary files
+# ============================================================
+
+tmp/
+temp/
+*.tmp
+
+# ============================================================
+# Large generated arrays / serialized objects
+# ============================================================
+
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.h5
+*.hdf5
+
+# ============================================================
+# Keep source/config/job files tracked
+# ============================================================
+
+!configs/
+!configs/**
+!datasets/
+!datasets/**
+!models/
+!models/**
+!scripts/
+!scripts/**
+!jobs/
+!jobs/**
+!requirements.txt
+!README.md
