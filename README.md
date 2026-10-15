@@ -99,6 +99,15 @@ torch==2.11.0 \
 torchvision==0.26.0 \
 --index-url https://download.pytorch.org/whl/cu128
 ```
+Install SAM and download the ViT-B checkpoint (used by the PPG scripts):
+
+```bash
+pip install git+https://github.com/facebookresearch/segment-anything.git
+
+mkdir -p checkpoints
+wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+```
+
 
 ---
 
@@ -306,6 +315,32 @@ python scripts/test_vision_language_pipeline.py \
     --num-workers 2
 ```
 
+### Test PPG + SAM Prompt Encoder
+
+```bash
+python scripts/test_ppg.py \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+```
+
+### Test CLIP → PPG → SAM Prompt Encoder
+
+```bash
+python scripts/test_ppg_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+```
+
+### Visualize PPG
+
+```bash
+python scripts/visualize_ppg.py \
+    --data-root data/coco_stuff164k \
+    --sample-index 0
+```
+
+For ViT-L/14, add `--model "ViT-L/14" --batch-size 1`.
+
+
 ---
 
 ## 5. PBS Jobs
@@ -319,7 +354,10 @@ jobs/
 ├── test_correlation.pbs
 ├── visualize_correlation.pbs
 ├── test_pipeline.pbs
-└── test_pipeline_vitl14.pbs
+├── test_pipeline_vitl14.pbs
+├── test_ppg.pbs
+├── test_ppg_pipeline.pbs
+└── visualize_ppg.pbs
 ```
 
 Submit the jobs from the project root:
@@ -364,6 +402,27 @@ qsub jobs/test_pipeline.pbs
 qsub jobs/test_pipeline_vitl14.pbs
 ```
 
+### PPG Test
+
+```bash
+qsub jobs/test_ppg.pbs
+```
+
+### PPG Pipeline
+
+```bash
+qsub jobs/test_ppg_pipeline.pbs
+```
+
+### PPG Visualization
+
+```bash
+qsub jobs/visualize_ppg.pbs
+```
+
+Logs go to `logs/test_ppg.log`, `logs/test_ppg_pipeline.log` and
+`logs/visualize_ppg.log`. Images go to `outputs/ppg_vis/`.
+
 Check submitted jobs:
 
 ```bash
@@ -384,4 +443,7 @@ Run the tests in this order:
 5. visualize_correlation.pbs
 6. test_pipeline.pbs
 7. test_pipeline_vitl14.pbs
+8. test_ppg.pbs
+9. test_ppg_pipeline.pbs
+10. visualize_ppg.pbs
 ```

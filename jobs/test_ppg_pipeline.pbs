@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N escnet_ppg_pipeline
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
+#PBS -l walltime=01:00:00
+#PBS -j oe
+#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/test_ppg_pipeline.log
+
+set -euo pipefail
+
+PROJECT_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+SAM_CHECKPOINT=$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "========================================"
+echo "ESC-Net CLIP -> PPG -> SAM Prompt Encoder"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo
+
+nvidia-smi
+
+python -u scripts/test_ppg_pipeline.py \
+    --data-root "$DATA_ROOT" \
+    --sam-checkpoint "$SAM_CHECKPOINT" \
+    --model "ViT-B/16" \
+    --image-size 336 \
+    --batch-size 2 \
+    --num-batches 10 \
+    --num-workers 2
+
+echo
+echo "Finished: $(date)"
