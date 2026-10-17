@@ -4,11 +4,11 @@
 #PBS -l select=1:ncpus=4:mem=16gb
 #PBS -l walltime=01:00:00
 #PBS -j oe
-#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/coco_extract.log
+#PBS -o logs/coco_extract.log
 
 set -euo pipefail
 
-PROJECT_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
 DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
 
 echo "========================================"
@@ -21,7 +21,7 @@ echo
 cd "$PROJECT_ROOT"
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 
 # Important: allow Python to import modules from repository root
 export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"

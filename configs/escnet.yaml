@@ -14,7 +14,8 @@ project:
 data:
   dataset: "coco_stuff164k"
 
-  root: "/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k"
+  # Relative to the repo root. Scripts take --data-root instead.
+  root: "data/coco_stuff164k"
 
   train_images: "images/train2017"
   train_masks: "annotations/train2017"

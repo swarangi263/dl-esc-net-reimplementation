@@ -6,7 +6,7 @@
 Go to the project directory:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 ```
 
 Load Miniforge and activate the ESC-Net environment:
@@ -15,7 +15,7 @@ Load Miniforge and activate the ESC-Net environment:
 module purge
 module load miniforge3
 
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 ```
 
 Add the project root to `PYTHONPATH`:
@@ -67,7 +67,7 @@ Activate the environment first:
 ```bash
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 ```
 
 Then install the dependencies:
@@ -116,7 +116,7 @@ wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01
 Create the data directory:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 
 mkdir -p data/coco_stuff164k
 cd data/coco_stuff164k
@@ -225,11 +225,11 @@ scripts/
 Before running scripts:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 
 export PYTHONPATH="$PWD:${PYTHONPATH:-}"
 ```
@@ -393,7 +393,7 @@ jobs/
 Submit the jobs from the project root:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 ```
 
 ### CLIP Text Test

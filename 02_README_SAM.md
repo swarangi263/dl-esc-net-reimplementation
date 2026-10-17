@@ -152,10 +152,10 @@ only syntax-checked; it was never executed.
    them if your checkout lives elsewhere.
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 export PYTHONPATH="$PWD:${PYTHONPATH:-}"
 ```
 
