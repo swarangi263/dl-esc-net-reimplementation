@@ -1,0 +1,48 @@
+#!/bin/bash
+#PBS -N escnet_mask_decoder
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=01:00:00
+#PBS -j oe
+#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/test_mask_decoder.log
+
+set -euo pipefail
+
+PROJECT_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+SAM_CHECKPOINT=$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "========================================"
+echo "ESC-Net Mask Decoder + Full Model (Sec. 3.6)"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo
+
+nvidia-smi
+
+# 1. Synthetic unit test (no SAM / data needed)
+python -u scripts/test_mask_decoder.py
+
+echo
+
+# 2. Real data: full forward + backward + 5 optimizer steps
+python -u scripts/test_escnet_pipeline.py \
+    --data-root "$DATA_ROOT" \
+    --stage full \
+    --model "ViT-B/16" \
+    --sam-checkpoint "$SAM_CHECKPOINT" \
+    --batch-size 1 \
+    --num-workers 2 \
+    --overfit-steps 5
+
+echo
+echo "Finished: $(date)"

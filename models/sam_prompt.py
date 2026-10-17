@@ -66,9 +66,70 @@ def _as_hw(
     return (int(size[0]), int(size[1]))
 
 
+SAMCheckpoint = Union[str, Dict[str, torch.Tensor]]
+
+
+def load_sam_checkpoint(
+    checkpoint: SAMCheckpoint,
+) -> Dict[str, torch.Tensor]:
+    """
+    Return the state dict of an official SAM checkpoint.
+
+    Accepts a path (loaded to CPU) or an already-loaded state dict, so
+    the ~375 MB file is read only once when several modules (prompt
+    encoder, SAM transformer blocks) take weights from it.
+    """
+
+    if isinstance(checkpoint, dict):
+        return checkpoint
+
+    return torch.load(
+        checkpoint,
+        map_location="cpu",
+        weights_only=True,
+    )
+
+
+def load_sam_submodule_weights(
+    module: nn.Module,
+    checkpoint: SAMCheckpoint,
+    prefix: str,
+) -> int:
+    """
+    Load every checkpoint tensor whose key starts with ``prefix`` into
+    ``module`` (prefix stripped), with strict=True.
+
+    Returns
+    -------
+    num_tensors : int
+        Number of tensors loaded.
+    """
+
+    state_dict = load_sam_checkpoint(checkpoint)
+
+    sub_state = {
+        key[len(prefix):]: value
+        for key, value in state_dict.items()
+        if key.startswith(prefix)
+    }
+
+    if len(sub_state) == 0:
+        raise RuntimeError(
+            f"No '{prefix}*' keys found in the SAM checkpoint. "
+            "Is this an official SAM checkpoint?"
+        )
+
+    module.load_state_dict(
+        sub_state,
+        strict=True,
+    )
+
+    return len(sub_state)
+
+
 def load_sam_prompt_encoder_weights(
     prompt_encoder: nn.Module,
-    checkpoint_path: str,
+    checkpoint: SAMCheckpoint,
 ) -> int:
     """
     Load the prompt-encoder part of an official SAM checkpoint
@@ -83,30 +144,11 @@ def load_sam_prompt_encoder_weights(
         Number of tensors loaded.
     """
 
-    state_dict = torch.load(
-        checkpoint_path,
-        map_location="cpu",
-        weights_only=True,
+    return load_sam_submodule_weights(
+        prompt_encoder,
+        checkpoint,
+        SAM_CHECKPOINT_PREFIX,
     )
-
-    prompt_state = {
-        key[len(SAM_CHECKPOINT_PREFIX):]: value
-        for key, value in state_dict.items()
-        if key.startswith(SAM_CHECKPOINT_PREFIX)
-    }
-
-    if len(prompt_state) == 0:
-        raise RuntimeError(
-            f"No '{SAM_CHECKPOINT_PREFIX}*' keys found in "
-            f"{checkpoint_path}. Is this an official SAM checkpoint?"
-        )
-
-    prompt_encoder.load_state_dict(
-        prompt_state,
-        strict=True,
-    )
-
-    return len(prompt_state)
 
 
 class SAMPromptEncoderBridge(nn.Module):
@@ -121,9 +163,10 @@ class SAMPromptEncoderBridge(nn.Module):
     image_size : int or (int, int)
         Network input size; PPG points are expressed in this frame.
 
-    checkpoint : str, optional
-        Path to an official SAM checkpoint. If None, the prompt encoder
-        keeps its random initialization (useful only for shape tests).
+    checkpoint : str or state dict, optional
+        Official SAM checkpoint (path or loaded state dict). If None,
+        the prompt encoder keeps its random initialization (useful only
+        for shape tests).
 
     mask_logit_eps : float
         Probabilities are clamped to [eps, 1-eps] before the logit
@@ -134,7 +177,7 @@ class SAMPromptEncoderBridge(nn.Module):
         self,
         feature_size: Union[int, Sequence[int]],
         image_size: Union[int, Sequence[int]] = 336,
-        checkpoint: Optional[str] = None,
+        checkpoint: Optional[SAMCheckpoint] = None,
         embed_dim: int = SAM_PROMPT_EMBED_DIM,
         mask_in_chans: int = SAM_MASK_IN_CHANS,
         mask_logit_eps: float = 1e-4,

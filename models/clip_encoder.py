@@ -378,6 +378,37 @@ class ESCNetCLIPEncoder(nn.Module):
         """
         Run the OpenAI CLIP ViT while retaining ALL ViT tokens.
 
+        See _encode_image_tokens for details.
+
+        Returns
+        -------
+        dense_features : Tensor
+            [B, 1 + Hf*Wf, C]
+        """
+
+        dense_features, _ = self._encode_image_tokens(
+            images,
+            normalize=normalize,
+            intermediate_layers=(),
+        )
+
+        return dense_features
+
+    def _encode_image_tokens(
+        self,
+        images: torch.Tensor,
+        normalize: bool = False,
+        intermediate_layers: Sequence[int] = (),
+    ):
+        """
+        Run the OpenAI CLIP ViT while retaining ALL ViT tokens.
+
+        intermediate_layers : sequence[int]
+            1-based indices of residual blocks whose output tokens are
+            also returned (raw transformer width, before ln_post and
+            the joint-space projection). Used as U-Net skip connections
+            by the ESC-Net mask decoder (Section 3.6).
+
         This differs from:
 
             self.model.encode_image(images)
@@ -408,6 +439,10 @@ class ESCNetCLIPEncoder(nn.Module):
                 spatial patch features
 
             C is CLIP's joint vision-language embedding dimension.
+
+        intermediates : list[Tensor]
+            One [B, 1 + Hf*Wf, width] tensor per requested layer,
+            in the order given by intermediate_layers.
         """
 
         if images.ndim != 4:
@@ -543,7 +578,30 @@ class ESCNetCLIPEncoder(nn.Module):
             2,
         )
 
-        x = visual.transformer(x)
+        # Run residual blocks one by one so intermediate outputs can be
+        # captured. Equivalent to visual.transformer(x).
+        resblocks = visual.transformer.resblocks
+
+        for layer_idx in intermediate_layers:
+            if not 1 <= layer_idx <= len(resblocks):
+                raise ValueError(
+                    f"intermediate layer {layer_idx} outside "
+                    f"1..{len(resblocks)}"
+                )
+
+        captured = {}
+
+        for layer_idx, block in enumerate(resblocks, start=1):
+
+            x = block(x)
+
+            if layer_idx in intermediate_layers:
+                captured[layer_idx] = x.permute(1, 0, 2).float()
+
+        intermediates = [
+            captured[layer_idx]
+            for layer_idx in intermediate_layers
+        ]
 
         x = x.permute(
             1,
@@ -585,7 +643,72 @@ class ESCNetCLIPEncoder(nn.Module):
                 dim=-1,
             )
 
-        return x
+        return x, intermediates
+
+
+    # -----------------------------------------------------------------
+    # Spatial F_v + intermediate CLIP maps (mask decoder skips)
+    # -----------------------------------------------------------------
+
+    def encode_image_multilevel(
+        self,
+        images: torch.Tensor,
+        intermediate_layers: Sequence[int],
+        normalize: bool = True,
+    ):
+        """
+        Produce F_v together with intermediate CLIP feature maps.
+
+        Returns
+        -------
+        F_v : Tensor
+            [B, C, Hf, Wf], same as encode_image_spatial.
+
+        intermediate_maps : list[Tensor]
+            One [B, width, Hf, Wf] map per requested layer.
+            width = 768 for ViT-B/16, 1024 for ViT-L/14.
+        """
+
+        dense_features, intermediates = self._encode_image_tokens(
+            images,
+            normalize=normalize,
+            intermediate_layers=tuple(intermediate_layers),
+        )
+
+        patch_size = self.model.visual.conv1.kernel_size[0]
+
+        grid_h = images.shape[-2] // patch_size
+        grid_w = images.shape[-1] // patch_size
+
+        def to_map(tokens):
+            # Drop CLS, [B, Hf*Wf, D] -> [B, D, Hf, Wf]
+            return tokens[:, 1:, :].reshape(
+                tokens.shape[0],
+                grid_h,
+                grid_w,
+                -1,
+            ).permute(0, 3, 1, 2).contiguous()
+
+        F_v = to_map(dense_features)
+
+        intermediate_maps = [
+            to_map(tokens)
+            for tokens in intermediates
+        ]
+
+        return F_v, intermediate_maps
+
+    @property
+    def num_vision_layers(self) -> int:
+        return len(self.model.visual.transformer.resblocks)
+
+    @property
+    def vision_width(self) -> int:
+        return self.model.visual.conv1.out_channels
+
+    @property
+    def embed_dim(self) -> int:
+        return self.model.visual.output_dim
 
 
     # -----------------------------------------------------------------

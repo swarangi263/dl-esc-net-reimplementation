@@ -340,6 +340,33 @@ python scripts/visualize_ppg.py \
 
 For ViT-L/14, add `--model "ViT-L/14" --batch-size 1`.
 
+### Test SAM Block / VLF / Mask Decoder (synthetic)
+
+```bash
+python scripts/test_sam_block.py \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+
+python scripts/test_vlf.py
+
+python scripts/test_mask_decoder.py
+```
+
+### Test ESC-Net Pipeline Stage by Stage
+
+`--stage sam` stops after the SAM block, `--stage vlf` after VLF,
+`--stage full` runs the decoder plus a backward pass and a few
+optimizer steps. Details in `README_SAM.md`, `README_VLF.md`,
+`README_MASK.md`.
+
+```bash
+python scripts/test_escnet_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --stage full \
+    --model "ViT-B/16" \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth \
+    --batch-size 1
+```
+
 
 ---
 
@@ -357,7 +384,10 @@ jobs/
 ├── test_pipeline_vitl14.pbs
 ├── test_ppg.pbs
 ├── test_ppg_pipeline.pbs
-└── visualize_ppg.pbs
+├── visualize_ppg.pbs
+├── test_sam_block.pbs
+├── test_vlf.pbs
+└── test_mask_decoder.pbs
 ```
 
 Submit the jobs from the project root:
@@ -423,6 +453,27 @@ qsub jobs/visualize_ppg.pbs
 Logs go to `logs/test_ppg.log`, `logs/test_ppg_pipeline.log` and
 `logs/visualize_ppg.log`. Images go to `outputs/ppg_vis/`.
 
+### SAM Block (unit test + pipeline up to SAM block)
+
+```bash
+qsub jobs/test_sam_block.pbs
+```
+
+### VLF (unit test + pipeline up to VLF)
+
+```bash
+qsub jobs/test_vlf.pbs
+```
+
+### Mask Decoder (unit test + full model forward/backward)
+
+```bash
+qsub jobs/test_mask_decoder.pbs
+```
+
+Logs go to `logs/test_sam_block.log`, `logs/test_vlf.log` and
+`logs/test_mask_decoder.log`.
+
 Check submitted jobs:
 
 ```bash
@@ -446,4 +497,7 @@ Run the tests in this order:
 8. test_ppg.pbs
 9. test_ppg_pipeline.pbs
 10. visualize_ppg.pbs
+11. test_sam_block.pbs
+12. test_vlf.pbs
+13. test_mask_decoder.pbs
 ```
