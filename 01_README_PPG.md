@@ -22,7 +22,7 @@ names ──► CLIP F_l ─┘   (done)    (new)                       (new)
 | `scripts/test_ppg_pipeline.py` | Real-data integration test | Runs COCO-Stuff val → CLIP → correlation → PPG → prompt encoder. It asserts shapes and finite values, and prints quality diagnostics. |
 | `scripts/visualize_ppg.py` | Figure 3 style plot | Shows panels (a)–(e), the pseudo points and the GT for a few classes. This is the main tool for tuning α and the temperature. |
 | `jobs/test_ppg.pbs`, `jobs/test_ppg_pipeline.pbs`, `jobs/visualize_ppg.pbs` | PBS jobs | Same template as the existing jobs. |
-| `README_PPG.md` | This file | |
+| `01_README_PPG.md` | This file | |
 
 ### Changed files
 

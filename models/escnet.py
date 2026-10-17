@@ -89,6 +89,10 @@ class ESCNet(nn.Module):
     sam_pretrained : bool
         False gives the "rand init" SAM ablation (Table 2 (b)).
 
+    sam_class_chunk_size, sam_checkpoint_chunks
+        Memory options of the SAM blocks (see models/sam_block.py).
+        They do not change the output.
+
     num_blocks : int
         N, number of ESC blocks. 4 (paper Sec. 4.3).
 
@@ -106,6 +110,8 @@ class ESCNet(nn.Module):
         fine_tune_attention: bool = True,
         sam_checkpoint: Optional[str] = None,
         sam_pretrained: bool = True,
+        sam_class_chunk_size: Optional[int] = 16,
+        sam_checkpoint_chunks: bool = False,
         num_blocks: int = 4,
         # PPG
         num_objects: int = 5,
@@ -208,6 +214,8 @@ class ESCNet(nn.Module):
                 vision_dim=dim,
                 sam_layer_index=i % SAM_NUM_PRETRAINED_LAYERS,
                 checkpoint=sam_state,
+                class_chunk_size=sam_class_chunk_size,
+                checkpoint_chunks=sam_checkpoint_chunks,
             )
             for i in range(num_blocks)
         ])
@@ -285,6 +293,8 @@ class ESCNet(nn.Module):
             ),
             sam_checkpoint=sam.get("checkpoint"),
             sam_pretrained=sam_block.get("pretrained", True),
+            sam_class_chunk_size=sam_block.get("class_chunk_size", 16),
+            sam_checkpoint_chunks=sam_block.get("checkpoint_chunks", False),
             num_blocks=config["esc"]["num_blocks"],
             num_objects=ppg.get("num_objects", 5),
             ppg_alpha=ppg.get("alpha", 0.5),

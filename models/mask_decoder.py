@@ -28,7 +28,7 @@ Layout (default), every class decoded independently (batched):
 
 Each 3x3 conv is followed by GroupNorm and ReLU.
 
-Implementation choices not fixed by the paper (see README_MASK.md):
+Implementation choices not fixed by the paper (see 04_README_MASK.md):
 number of upsampling stages (2), channel widths, which CLIP layers are
 used as skips (1/3 and 2/3 of the depth: layers 4 and 8 of ViT-B/16,
 8 and 16 of ViT-L/14), 1x1 conv projection of the skips, GroupNorm.

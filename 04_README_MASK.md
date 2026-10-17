@@ -1,7 +1,5 @@
 # ESC-Net: Mask Prediction Decoder (paper Section 3.6) + Full Model
 
-Branch: `anan-ppg`
-
 The decoder turns the last ESC block's refined correlation C′_v&l
 `[B, Nc, C, H, W]` into one mask logit map per class. The paper
 describes it as "simple upsampling layers of a U-Net architecture,
@@ -132,14 +130,14 @@ implementation choice.
 | Normalisation / activation | GroupNorm (16 ch/group) / ReLU | not in paper | Batch-independent (each class is decoded separately) | — |
 | Training loss | not part of the model; CE in the smoke test only | not in paper | The paper doesn't state its loss | Decide when implementing training |
 
-The values for the earlier stages are in `README_PPG.md`,
-`README_SAM.md` and `README_VLF.md`.
+The values for the earlier stages are in `01_README_PPG.md`,
+`02_README_SAM.md` and `03_README_VLF.md`.
 
 ---
 
 ## 3. How to run the full model (up to the mask decoder) and verify it
 
-Prerequisites are the same as `README_SAM.md` §3.1. Also, the SAM-block
+Prerequisites are the same as `02_README_SAM.md` §3.1. Also, the SAM-block
 and VLF tests (`jobs/test_sam_block.pbs`, `jobs/test_vlf.pbs`) should
 pass first.
 
@@ -191,7 +189,7 @@ config default). It needs more GPU memory, so keep `--batch-size 1`.
   for each SAM block.
 - **Parameter report.** ViT-B/16 gives roughly 185 M total. ViT-L/14
   gives roughly 500 M, against the paper's 451.3 M; the difference is
-  mostly VLF width (see `README_VLF.md`, "Parameter count vs. the
+  mostly VLF width (see `03_README_VLF.md`, "Parameter count vs. the
   paper"). The lr 2e-6 and 2e-4 groups should both be non-empty.
 - **Shapes:** `logits (decoder) (1, 171, 84, 84)` and
   `predict() (1, 336, 336)`.

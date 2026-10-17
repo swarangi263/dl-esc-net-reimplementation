@@ -1,14 +1,12 @@
 # ESC-Net: Vision-Language Fusion, VLF (paper Section 3.5)
 
-Branch: `anan-ppg`
-
 VLF refines the correlation map using two kinds of guidance:
 - **image guidance:** the SAM-refined feature F′_v from the SAM block
-  (`README_SAM.md`)
+  (`02_README_SAM.md`)
 - **text guidance:** the CLIP text features F_l
 
 Its output C′_v&l `[B, Nc, C, H, W]` goes to the next ESC block, or
-to the mask decoder after the last block (`README_MASK.md`).
+to the mask decoder after the last block (`04_README_MASK.md`).
 
 ```
              (a) vision attention, per class                (b) language attention, per pixel
@@ -138,7 +136,7 @@ implementation choice.
 
 ## 3. How to run up to VLF (no mask decoder) and verify it
 
-Prerequisites are the same as `README_SAM.md` §3.1. Also, the SAM
+Prerequisites are the same as `02_README_SAM.md` §3.1. Also, the SAM
 block test (`jobs/test_sam_block.pbs`) should pass first.
 
 ### 3.1 Run
@@ -191,7 +189,7 @@ the 4 ESC blocks, check:
   `next C_v&l == C_v&l (init): yes`. This confirms the zero-initialised
   heads. Before training, every block's PPG gets the same map as block
   1.
-- **SAM-block lines,** as in `README_SAM.md` §3.3.
+- **SAM-block lines,** as in `02_README_SAM.md` §3.3.
 - **Peak GPU memory.** The VLF holds B·Nc copies of a `[H, W, 2C]`
   tensor per block. If you run out of memory, use `--batch-size 1`.
 
@@ -201,4 +199,4 @@ the 4 ESC blocks, check:
   training, e.g. by repeating Figure 6's per-block activation maps
   with a trained model.
 - **The mask decoder and the full forward/backward pass.** See
-  `README_MASK.md`.
+  `04_README_MASK.md`.

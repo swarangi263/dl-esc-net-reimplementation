@@ -30,7 +30,7 @@ Pretrained SAM pieces used (segment_anything, sam_vit_b_01ec64.pth):
         attention_downsample_rate = 2
         layer 0: skip_first_layer_pe = True
 
-Implementation choices not fixed by the paper (see README_SAM.md):
+Implementation choices not fixed by the paper (see 02_README_SAM.md):
 
     - CLIP F_v has C = 512 / 768 channels, SAM works in 256, so a 1x1
       conv projects C -> 256 before the block. The Eq. (2) 1x1 conv
@@ -48,12 +48,22 @@ Implementation choices not fixed by the paper (see README_SAM.md):
       paper uses N = 4 ESC blocks. ESC block i is initialized from
       SAM layer (i mod 2): layers 0, 1, 0, 1. Each ESC block owns an
       independent copy that is fine-tuned separately.
+
+    - Memory: the two-way block runs on B * Nc copies of the feature
+      map, which does not fit for large Nc (171 train, 847 / 459
+      test). Classes are processed in chunks of class_chunk_size and
+      the class mean is a running sum over chunks divided by Nc (not
+      a mean of chunk means, which would over-weight a smaller last
+      chunk). With checkpoint_chunks, each chunk is recomputed in the
+      backward pass instead of keeping its activations (training
+      only). Neither option changes the result.
 """
 
 from typing import Optional
 
 import torch
 import torch.nn as nn
+from torch.utils.checkpoint import checkpoint as checkpoint_activations
 
 from models.sam_prompt import (
     SAMCheckpoint,
@@ -86,6 +96,14 @@ class SAMBlock(nn.Module):
     checkpoint : str or state dict, optional
         Official SAM checkpoint. None keeps random initialization,
         which is the "rand init" ablation of Table 2 (b).
+
+    class_chunk_size : int, optional
+        Number of classes per two-way attention call. None processes
+        all classes in one call.
+
+    checkpoint_chunks : bool
+        Recompute each class chunk in the backward pass instead of
+        storing its activations. Only active in training mode.
     """
 
     def __init__(
@@ -93,6 +111,8 @@ class SAMBlock(nn.Module):
         vision_dim: int,
         sam_layer_index: int = 0,
         checkpoint: Optional[SAMCheckpoint] = None,
+        class_chunk_size: Optional[int] = 16,
+        checkpoint_chunks: bool = False,
         embed_dim: int = SAM_PROMPT_EMBED_DIM,
         num_heads: int = SAM_NUM_HEADS,
         mlp_dim: int = SAM_MLP_DIM,
@@ -110,9 +130,17 @@ class SAMBlock(nn.Module):
                 f"[0, {SAM_NUM_PRETRAINED_LAYERS}), got {sam_layer_index}"
             )
 
+        if class_chunk_size is not None and class_chunk_size < 1:
+            raise ValueError(
+                f"class_chunk_size must be >= 1 or None, "
+                f"got {class_chunk_size}"
+            )
+
         self.vision_dim = vision_dim
         self.embed_dim = embed_dim
         self.sam_layer_index = sam_layer_index
+        self.class_chunk_size = class_chunk_size
+        self.checkpoint_chunks = checkpoint_chunks
 
         # -------------------------------------------------------------
         # CLIP width -> SAM width
@@ -156,6 +184,173 @@ class SAMBlock(nn.Module):
             kernel_size=1,
         )
 
+    # -----------------------------------------------------------------
+    # Input checks
+    # -----------------------------------------------------------------
+
+    def _validate(
+        self,
+        vision_features: torch.Tensor,
+        sparse_prompts: torch.Tensor,
+        dense_prompts: torch.Tensor,
+        dense_pe: torch.Tensor,
+    ):
+        """
+        Fail early, with a readable message, if the PPG / prompt
+        encoder outputs do not match F_v.
+        """
+
+        if vision_features.ndim != 4:
+            raise ValueError(
+                f"F_v must be [B, C, H, W], "
+                f"got {tuple(vision_features.shape)}."
+            )
+
+        batch_size, channels, height, width = vision_features.shape
+
+        if channels != self.vision_dim:
+            raise ValueError(
+                f"Expected F_v with {self.vision_dim} channels, "
+                f"got {channels}."
+            )
+
+        if (
+            sparse_prompts.ndim != 4
+            or sparse_prompts.shape[0] != batch_size
+            or sparse_prompts.shape[-1] != self.embed_dim
+            or min(sparse_prompts.shape[1:3]) < 1
+        ):
+            raise ValueError(
+                f"Sparse prompts must be [{batch_size}, Nc, T, "
+                f"{self.embed_dim}] with Nc, T >= 1, "
+                f"got {tuple(sparse_prompts.shape)}."
+            )
+
+        num_classes = sparse_prompts.shape[1]
+
+        expected_dense = (
+            batch_size, num_classes, self.embed_dim, height, width,
+        )
+
+        if tuple(dense_prompts.shape) != expected_dense:
+            raise ValueError(
+                f"Dense prompts must be {expected_dense} (F_v grid), "
+                f"got {tuple(dense_prompts.shape)}."
+            )
+
+        expected_pe = (1, self.embed_dim, height, width)
+
+        if tuple(dense_pe.shape) != expected_pe:
+            raise ValueError(
+                f"dense_pe must be {expected_pe}, "
+                f"got {tuple(dense_pe.shape)}."
+            )
+
+        for name, tensor in (
+            ("F_v", vision_features),
+            ("sparse prompts", sparse_prompts),
+            ("dense prompts", dense_prompts),
+            ("dense_pe", dense_pe),
+        ):
+
+            if not tensor.is_floating_point():
+                raise ValueError(f"{name} must be floating point.")
+
+            if tensor.device != vision_features.device:
+                raise ValueError(
+                    f"{name} is on {tensor.device}, "
+                    f"F_v is on {vision_features.device}."
+                )
+
+    # -----------------------------------------------------------------
+    # One chunk of classes
+    # -----------------------------------------------------------------
+
+    def _refine_chunk(
+        self,
+        image: torch.Tensor,
+        sparse_prompts: torch.Tensor,
+        dense_prompts: torch.Tensor,
+        dense_pe: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        (F^n_v)' = BCA(SA(P^n), F_v) for the classes of one chunk.
+
+        image          [B, 256, H, W]   projected F_v
+        sparse_prompts [B, n, T, 256]
+        dense_prompts  [B, n, 256, H, W]
+        dense_pe       [1, 256, H, W]
+
+        returns        [B, n, 256, H, W]
+        """
+
+        batch_size, num_classes, num_tokens, embed_dim = (
+            sparse_prompts.shape
+        )
+
+        height, width = image.shape[-2:]
+
+        # Prompts follow F_v's dtype (fp16 / bf16 under autocast).
+        dtype = image.dtype
+
+        # -------------------------------------------------------------
+        # SAM: image embedding + dense prompt, one copy per class
+        #
+        # [B, 256, H, W] -> [B, n, 256, H, W]
+        # -------------------------------------------------------------
+
+        image = image.unsqueeze(1) + dense_prompts.to(dtype)
+
+        # [B*n, H*W, 256]
+        keys = image.flatten(3).transpose(2, 3).reshape(
+            batch_size * num_classes,
+            height * width,
+            embed_dim,
+        )
+
+        # [1, H*W, 256], broadcast over B*n
+        key_pe = dense_pe.to(dtype).flatten(2).transpose(1, 2)
+
+        # [B*n, T, 256]
+        queries = sparse_prompts.to(dtype).reshape(
+            batch_size * num_classes,
+            num_tokens,
+            embed_dim,
+        )
+
+        # -------------------------------------------------------------
+        # SA(P^n) followed by BCA(., F_v). As in SAM, the original
+        # prompt embeddings are the query positional encoding.
+        # -------------------------------------------------------------
+
+        _, keys = self.two_way(
+            queries=queries,
+            keys=keys,
+            query_pe=queries,
+            key_pe=key_pe,
+        )
+
+        # [B, n, 256, H, W]
+        return keys.reshape(
+            batch_size,
+            num_classes,
+            height,
+            width,
+            embed_dim,
+        ).permute(0, 1, 4, 2, 3)
+
+    def _refine_chunk_sum(self, *args) -> torch.Tensor:
+        """
+        Class sum of one chunk, [B, 256, H, W]. Checkpointed as a whole
+        so the per-class maps of the chunk are not stored.
+        """
+
+        return self._refine_chunk(*args).sum(dim=1)
+
+    # -----------------------------------------------------------------
+    # Forward
+    # -----------------------------------------------------------------
+
     def forward(
         self,
         vision_features: torch.Tensor,
@@ -188,74 +383,69 @@ class SAMBlock(nn.Module):
             F'_v, [B, C, H, W].
 
         per_class : Tensor, only if return_per_class
-            [B, Nc, 256, H, W].
+            [B, Nc, 256, H, W]. Holds every class at once, so use it
+            for inspection, not in training.
         """
 
-        batch_size, channels, height, width = vision_features.shape
-        num_classes, num_tokens = sparse_prompts.shape[1:3]
+        self._validate(
+            vision_features,
+            sparse_prompts,
+            dense_prompts,
+            dense_pe,
+        )
 
-        if channels != self.vision_dim:
-            raise ValueError(
-                f"Expected F_v with {self.vision_dim} channels, "
-                f"got {channels}."
-            )
+        num_classes = sparse_prompts.shape[1]
 
-        if dense_prompts.shape[-2:] != (height, width):
-            raise ValueError(
-                f"Dense prompts {tuple(dense_prompts.shape[-2:])} do not "
-                f"match F_v grid {(height, width)}."
-            )
+        chunk_size = self.class_chunk_size or num_classes
 
-        embed_dim = self.embed_dim
-        num_pixels = height * width
+        use_checkpoint = (
+            self.checkpoint_chunks
+            and self.training
+            and torch.is_grad_enabled()
+            and not return_per_class
+        )
 
-        # -------------------------------------------------------------
-        # SAM: image embedding + dense prompt, one copy per class
-        #
-        # [B, C, H, W] -> [B, 256, H, W] -> [B, Nc, 256, H, W]
-        # -------------------------------------------------------------
-
+        # [B, C, H, W] -> [B, 256, H, W], once for all classes
         image = self.proj_in(vision_features)
 
-        image = image.unsqueeze(1) + dense_prompts
-
-        # [B*Nc, H*W, 256]
-        keys = image.flatten(3).transpose(2, 3).reshape(
-            batch_size * num_classes,
-            num_pixels,
-            embed_dim,
-        )
-
-        # [1, H*W, 256], broadcast over B*Nc
-        key_pe = dense_pe.flatten(2).transpose(1, 2)
-
-        # [B*Nc, T, 256]
-        queries = sparse_prompts.reshape(
-            batch_size * num_classes,
-            num_tokens,
-            embed_dim,
-        )
-
         # -------------------------------------------------------------
-        # SA(P^n) followed by BCA(., F_v). As in SAM, the original
-        # prompt embeddings are the query positional encoding.
+        # Running class sum over chunks
         # -------------------------------------------------------------
 
-        _, keys = self.two_way(
-            queries=queries,
-            keys=keys,
-            query_pe=queries,
-            key_pe=key_pe,
-        )
+        class_sum = None
+        per_class_chunks = []
 
-        # [B, Nc, 256, H, W]
-        per_class = keys.reshape(
-            batch_size,
-            num_classes,
-            height,
-            width,
-            embed_dim,
-        ).permute(0, 1, 4, 2, 3)
+        for start in range(0, num_classes, chunk_size):
+
+            chunk = slice(start, start + chunk_size)
+
+            args = (
+                image,
+                sparse_prompts[:, chunk],
+                dense_prompts[:, chunk],
+                dense_pe,
+            )
+
+            if return_per_class:
+                maps = self._refine_chunk(*args)
+                per_class_chunks.append(maps)
+                chunk_sum = maps.sum(dim=1)
+
+            elif use_checkpoint:
+                chunk_sum = checkpoint_activations(
+                    self._refine_chunk_sum,
+                    *args,
+                    use_reentrant=False,
+                )
+
+            else:
+                chunk_sum = self._refine_chunk_sum(*args)
+
+            class_sum = (
+                chunk_sum
+                if class_sum is None
+                else class_sum + chunk_sum
+            )
 
         # -------------------------------------------------------------
         # Eq. (2): Conv([F^1; ...; F^Nc]) with tied weights, applied
@@ -263,10 +453,10 @@ class SAMBlock(nn.Module):
         # -------------------------------------------------------------
 
         refined = self.fuse(
-            per_class.mean(dim=1)
+            class_sum / num_classes
         )
 
         if return_per_class:
-            return refined, per_class
+            return refined, torch.cat(per_class_chunks, dim=1)
 
         return refined

@@ -24,7 +24,7 @@ N_o pseudo mask prompts that tell SAM roughly where class n is:
 Everything is batched over B * Nc so all classes are processed in
 parallel, as stated in the Figure 3 caption.
 
-Implementation choices not fixed by the paper (see README_PPG.md):
+Implementation choices not fixed by the paper (see 01_README_PPG.md):
 
     - softmax over the CLASS dimension with temperature 0.01
       (CLIP's own logit scale is 100)

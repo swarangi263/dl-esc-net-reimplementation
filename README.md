@@ -355,8 +355,8 @@ python scripts/test_mask_decoder.py
 
 `--stage sam` stops after the SAM block, `--stage vlf` after VLF,
 `--stage full` runs the decoder plus a backward pass and a few
-optimizer steps. Details in `README_SAM.md`, `README_VLF.md`,
-`README_MASK.md`.
+optimizer steps. Details in `02_README_SAM.md`, `03_README_VLF.md`,
+`04_README_MASK.md`.
 
 ```bash
 python scripts/test_escnet_pipeline.py \

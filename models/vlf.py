@@ -26,7 +26,7 @@ F'_v (image guidance) and the CLIP text feature F_l (text guidance).
 Both blocks follow Figure 4: MHA -> Norm -> FFN -> Norm (post-norm,
 with residual connections).
 
-Implementation choices not fixed by the paper (see README_VLF.md):
+Implementation choices not fixed by the paper (see 03_README_VLF.md):
 
     - window size 7 (Swin default), zero-padding to a multiple of 7
       (21x21 needs none, 24x24 is padded to 28x28) and padded keys
