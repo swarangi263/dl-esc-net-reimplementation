@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N escnet_ppg_vis
+#PBS -q normal
+#PBS -l select=1:ncpus=4:mem=16gb:ngpus=1
+#PBS -l walltime=00:30:00
+#PBS -j oe
+#PBS -o logs/visualize_ppg.log
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "========================================"
+echo "ESC-Net PPG Visualization"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+
+nvidia-smi
+
+for IDX in 0 1 2; do
+    python -u scripts/visualize_ppg.py \
+        --data-root "$DATA_ROOT" \
+        --split val \
+        --sample-index "$IDX" \
+        --model "ViT-B/16" \
+        --image-size 336 \
+        --max-classes 4 \
+        --output-dir outputs/ppg_vis
+done
+
+echo
+echo "Finished: $(date)"

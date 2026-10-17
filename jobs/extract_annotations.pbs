@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-DATA_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
+DATA_ROOT=$HOME/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
 
 echo "========================================"
 echo "COCO-Stuff annotation extraction"

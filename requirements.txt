@@ -1,6 +1,7 @@
 torch==2.11.0+cu128
 torchvision==0.26.0+cu128
 OpenAI CLIP
+git+https://github.com/facebookresearch/segment-anything.git
 numpy
 Pillow
 matplotlib

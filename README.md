@@ -6,7 +6,7 @@
 Go to the project directory:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 ```
 
 Load Miniforge and activate the ESC-Net environment:
@@ -15,7 +15,7 @@ Load Miniforge and activate the ESC-Net environment:
 module purge
 module load miniforge3
 
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 ```
 
 Add the project root to `PYTHONPATH`:
@@ -67,7 +67,7 @@ Activate the environment first:
 ```bash
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 ```
 
 Then install the dependencies:
@@ -99,6 +99,15 @@ torch==2.11.0 \
 torchvision==0.26.0 \
 --index-url https://download.pytorch.org/whl/cu128
 ```
+Install SAM and download the ViT-B checkpoint (used by the PPG scripts):
+
+```bash
+pip install git+https://github.com/facebookresearch/segment-anything.git
+
+mkdir -p checkpoints
+wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+```
+
 
 ---
 
@@ -107,7 +116,7 @@ torchvision==0.26.0 \
 Create the data directory:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 
 mkdir -p data/coco_stuff164k
 cd data/coco_stuff164k
@@ -216,11 +225,11 @@ scripts/
 Before running scripts:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 
 export PYTHONPATH="$PWD:${PYTHONPATH:-}"
 ```
@@ -306,6 +315,59 @@ python scripts/test_vision_language_pipeline.py \
     --num-workers 2
 ```
 
+### Test PPG + SAM Prompt Encoder
+
+```bash
+python scripts/test_ppg.py \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+```
+
+### Test CLIP → PPG → SAM Prompt Encoder
+
+```bash
+python scripts/test_ppg_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+```
+
+### Visualize PPG
+
+```bash
+python scripts/visualize_ppg.py \
+    --data-root data/coco_stuff164k \
+    --sample-index 0
+```
+
+For ViT-L/14, add `--model "ViT-L/14" --batch-size 1`.
+
+### Test SAM Block / VLF / Mask Decoder (synthetic)
+
+```bash
+python scripts/test_sam_block.py \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
+
+python scripts/test_vlf.py
+
+python scripts/test_mask_decoder.py
+```
+
+### Test ESC-Net Pipeline Stage by Stage
+
+`--stage sam` stops after the SAM block, `--stage vlf` after VLF,
+`--stage full` runs the decoder plus a backward pass and a few
+optimizer steps. Details in `README_SAM.md`, `README_VLF.md`,
+`README_MASK.md`.
+
+```bash
+python scripts/test_escnet_pipeline.py \
+    --data-root data/coco_stuff164k \
+    --stage full \
+    --model "ViT-B/16" \
+    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth \
+    --batch-size 1
+```
+
+
 ---
 
 ## 5. PBS Jobs
@@ -319,13 +381,19 @@ jobs/
 ├── test_correlation.pbs
 ├── visualize_correlation.pbs
 ├── test_pipeline.pbs
-└── test_pipeline_vitl14.pbs
+├── test_pipeline_vitl14.pbs
+├── test_ppg.pbs
+├── test_ppg_pipeline.pbs
+├── visualize_ppg.pbs
+├── test_sam_block.pbs
+├── test_vlf.pbs
+└── test_mask_decoder.pbs
 ```
 
 Submit the jobs from the project root:
 
 ```bash
-cd /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+cd $HOME/scratch/dl-esc-net-reimplementation
 ```
 
 ### CLIP Text Test
@@ -364,6 +432,48 @@ qsub jobs/test_pipeline.pbs
 qsub jobs/test_pipeline_vitl14.pbs
 ```
 
+### PPG Test
+
+```bash
+qsub jobs/test_ppg.pbs
+```
+
+### PPG Pipeline
+
+```bash
+qsub jobs/test_ppg_pipeline.pbs
+```
+
+### PPG Visualization
+
+```bash
+qsub jobs/visualize_ppg.pbs
+```
+
+Logs go to `logs/test_ppg.log`, `logs/test_ppg_pipeline.log` and
+`logs/visualize_ppg.log`. Images go to `outputs/ppg_vis/`.
+
+### SAM Block (unit test + pipeline up to SAM block)
+
+```bash
+qsub jobs/test_sam_block.pbs
+```
+
+### VLF (unit test + pipeline up to VLF)
+
+```bash
+qsub jobs/test_vlf.pbs
+```
+
+### Mask Decoder (unit test + full model forward/backward)
+
+```bash
+qsub jobs/test_mask_decoder.pbs
+```
+
+Logs go to `logs/test_sam_block.log`, `logs/test_vlf.log` and
+`logs/test_mask_decoder.log`.
+
 Check submitted jobs:
 
 ```bash
@@ -384,4 +494,10 @@ Run the tests in this order:
 5. visualize_correlation.pbs
 6. test_pipeline.pbs
 7. test_pipeline_vitl14.pbs
+8. test_ppg.pbs
+9. test_ppg_pipeline.pbs
+10. visualize_ppg.pbs
+11. test_sam_block.pbs
+12. test_vlf.pbs
+13. test_mask_decoder.pbs
 ```

@@ -1,0 +1,48 @@
+#!/bin/bash
+#PBS -N escnet_sam_block
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
+#PBS -l walltime=01:00:00
+#PBS -j oe
+#PBS -o logs/test_sam_block.log
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+SAM_CHECKPOINT=$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "========================================"
+echo "ESC-Net SAM Block (Sec. 3.4)"
+echo "========================================"
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+echo
+
+nvidia-smi
+
+# 1. Synthetic unit test
+python -u scripts/test_sam_block.py \
+    --sam-checkpoint "$SAM_CHECKPOINT"
+
+echo
+
+# 2. Real data: CLIP -> PPG -> prompt encoder -> SAM block
+python -u scripts/test_escnet_pipeline.py \
+    --data-root "$DATA_ROOT" \
+    --stage sam \
+    --model "ViT-B/16" \
+    --sam-checkpoint "$SAM_CHECKPOINT" \
+    --batch-size 2 \
+    --num-workers 2
+
+echo
+echo "Finished: $(date)"

@@ -14,7 +14,8 @@ project:
 data:
   dataset: "coco_stuff164k"
 
-  root: "/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k"
+  # Relative to the repo root. Scripts take --data-root instead.
+  root: "data/coco_stuff164k"
 
   train_images: "images/train2017"
   train_masks: "annotations/train2017"
@@ -73,14 +74,105 @@ ppg:
   # Paper uses 5 generated objects / pseudo prompts.
   num_objects: 5
 
+  # Softmax over classes at each pixel ("class") or over pixels
+  # within each class map ("spatial"). Not specified by the paper.
+  softmax_dim: "class"
+
+  # Correlation is divided by this before the softmax.
+  # 0.01 == CLIP's logit scale of 100.
+  temperature: 0.01
+
+  # Probability threshold for the binary candidate mask.
+  # With softmax_dim="class", alpha >= 0.5 makes classes disjoint.
+  alpha: 0.5
+
+  # Lloyd iterations of the batched k-means.
+  kmeans_iters: 10
+
+
+# ============================================================
+# SAM prompt encoder
+# ============================================================
+
+sam:
+  # Prompt encoder architecture is identical for vit_b / vit_l /
+  # vit_h; only the pretrained weights differ.
+  model_type: "vit_b"
+
+  # wget https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+  checkpoint: "checkpoints/sam_vit_b_01ec64.pth"
+
+  embed_dim: 256
+  mask_in_chans: 16
+
+  # Mask prompts are given to SAM as logits.
+  # Probabilities are clamped to [eps, 1-eps] first.
+  mask_logit_eps: 0.0001
+
 
 # ============================================================
 # ESC blocks
 # ============================================================
 
 esc:
-  # Paper uses four ESC blocks.
+  # [paper Sec. 4.3] Paper uses four ESC blocks.
   num_blocks: 4
+
+
+# ============================================================
+# SAM block (paper Sec. 3.4)
+#
+# Architecture is fixed by the pretrained SAM mask decoder
+# [SAM]: embedding dim 256, 8 heads, MLP 2048, ReLU,
+# cross-attention downsample rate 2. Not configurable.
+# ============================================================
+
+sam_block:
+  # [paper Sec. 3.4, Table 2 (c)] initialise from pretrained SAM
+  # two-way blocks. false = "rand init" ablation, Table 2 (b).
+  pretrained: true
+
+  # [not in paper] SAM has only 2 pretrained two-way blocks;
+  # ESC block i is initialised from SAM layer (i mod 2).
+
+
+# ============================================================
+# Vision-Language Fusion (paper Sec. 3.5)
+# ============================================================
+
+vlf:
+  # [not in paper] Swin window size (Swin default).
+  # 21x21 grid = 3x3 windows; 24x24 is padded to 28x28.
+  window_size: 7
+
+  # [not in paper] Head dimension (CLIP's head dim).
+  # 8 heads for C=512 (ViT-B/16), 12 for C=768 (ViT-L/14).
+  head_dim: 64
+
+  # [not in paper] FFN hidden size = mlp_ratio * C (Swin / ViT).
+  mlp_ratio: 4.0
+
+  # [not in paper] Shifted windows in ESC blocks 2 and 4, so the
+  # four blocks form two Swin W-MSA / SW-MSA pairs.
+  shift_every_other_block: true
+
+
+# ============================================================
+# Mask decoder (paper Sec. 3.6)
+# ============================================================
+
+decoder:
+  # [not in paper] stem width, then one width per upsampling stage.
+  # 2 stages of bilinear x2 + 3x3 conv: 21 -> 42 -> 84.
+  decoder_dims: [128, 64, 32]
+
+  # [not in paper] CLIP skip maps are 1x1-projected to these widths.
+  skip_dims: [32, 16]
+
+  # [not in paper] CLIP layers used as skips, deepest first.
+  # null = (2/3, 1/3 of depth): (8, 4) for ViT-B/16,
+  # (16, 8) for ViT-L/14.
+  skip_layers: null
 
 
 # ============================================================
@@ -88,10 +180,12 @@ esc:
 # ============================================================
 
 optimizer:
+  # [paper Sec. 4.3]
   type: "AdamW"
 
-  # CLIP encoder + SAM blocks
+  # [paper Sec. 4.3] CLIP encoder + SAM blocks
+  # (also the SAM prompt encoder, which is part of SAM)
   lr_pretrained: 0.000002
 
-  # Newly introduced ESC-Net components
+  # [paper Sec. 4.3] Newly introduced ESC-Net components
   lr_new: 0.0002

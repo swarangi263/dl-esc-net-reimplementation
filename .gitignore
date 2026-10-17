@@ -140,3 +140,7 @@ temp/
 !jobs/**
 !requirements.txt
 !README.md
+
+# Re-ignore bytecode caches that the !<dir>/** rules above re-include
+**/__pycache__/
+*.py[cod]

@@ -4,18 +4,18 @@
 #PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
 #PBS -l walltime=01:00:00
 #PBS -j oe
-#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/test_pipeline.log
+#PBS -o logs/test_pipeline.log
 
 set -euo pipefail
 
-PROJECT_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
 DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
 
 cd "$PROJECT_ROOT"
 
 module purge
 module load miniforge3
-conda activate /home/users/ntu/tejasvit/scratch/conda_envs/escnet
+conda activate $HOME/scratch/conda_envs/escnet
 
 export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
 

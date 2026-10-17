@@ -4,11 +4,11 @@
 #PBS -l select=1:ncpus=4:mem=8gb
 #PBS -l walltime=04:00:00
 #PBS -j oe
-#PBS -o /home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/logs/coco_extract_continue.log
+#PBS -o logs/coco_extract_continue.log
 
 et -euo pipefail
 
-DATA_ROOT=/home/users/ntu/tejasvit/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
+DATA_ROOT=$HOME/scratch/dl-esc-net-reimplementation/data/coco_stuff164k
 
 echo "========================================"
 echo "Continue COCO-Stuff annotation extraction"
