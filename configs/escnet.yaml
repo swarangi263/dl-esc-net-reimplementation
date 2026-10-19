@@ -126,8 +126,9 @@ esc:
 
   # Recompute each class chunk in the backward pass instead of
   # storing its activations (training only). Saves memory, costs
-  # time; ViT-B/16 batch 4 used 13.6 GB without needing it.
-  checkpoint_chunks: false
+  # time. Needed: ViT-B/16 batch 4 without it runs out of memory
+  # on a 40 GB A100.
+  checkpoint_chunks: true
 
 
 # ============================================================

@@ -101,8 +101,8 @@ this.
   chunk means: with 171 classes the last chunk has only 11 classes,
   and averaging chunk means would give those 11 classes too much
   weight. `null` processes all classes in one call.
-- **`checkpoint_chunks`** (config: `false`; `true` when memory is
-  short): in training,
+- **`checkpoint_chunks`** (config: `true`; ViT-B/16 batch 4 runs out
+  of memory on a 40 GB A100 without it): in training,
   each chunk is recomputed during the backward pass instead of keeping
   its activations. This costs extra compute for less memory. It is
   off automatically in eval mode and under `torch.no_grad()`, and
@@ -164,7 +164,7 @@ The **Source** column says where each value comes from:
 | `proj_in` (C → 256) | 1×1 conv | not in paper | CLIP width ≠ SAM width | — |
 | Eq. (2) fusion | 1×1 conv 256 → C on the class mean | paper Eq. (2), adapted | Tied weights make it valid for any Nc (see Section 1) | — |
 | `esc.class_chunk_size` | **null** (all classes at once) | not in paper | Memory only; bounds how many classes go through one call. Shared with the VLF blocks and the decoder. | null for speed. Set e.g. 16 if you run out of memory (A-847 / PC-459 eval, ViT-L/14 training). |
-| `esc.checkpoint_chunks` | **false** | not in paper | Memory only; recompute chunks in the backward pass (training only). Shared with the VLF blocks and the decoder. | false for speed (ViT-B/16 batch 4 used 13.6 GB without it). Set true if training runs out of memory. |
+| `esc.checkpoint_chunks` | **true** | not in paper | Memory only; recompute chunks in the backward pass (training only). Shared with the VLF blocks and the decoder. | true. Without it, ViT-B/16 batch 4 runs out of memory on a 40 GB A100. |
 | `sam.model_type` / `sam.checkpoint` | vit_b, `sam_vit_b_01ec64.pth` | not in paper | The decoder architecture is identical for vit_b, l and h; vit_b is the smallest download | vit_b. Try vit_l or vit_h only to compare decoder weights. |
 | lr for SAM two-way blocks + prompt encoder | **2e-6** | paper, Sec. 4.3 | "CLIP encoder and SAM blocks … 2×10⁻⁶" | 2e-6 |
 | lr for `proj_in`, fusion conv | **2e-4** | paper, Sec. 4.3 | "the rest of the model … 2×10⁻⁴" | 2e-4 |

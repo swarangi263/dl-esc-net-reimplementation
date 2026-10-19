@@ -608,8 +608,9 @@ qsub -l walltime=24:00:00 \
   **same command** again. It resumes from `runs/vitl14/last.pth`
   (at most 2,000 iterations are repeated).
 - **Out of memory:** the paper used 4 GPUs (batch 4 in total). On one
-  GPU, set `esc.class_chunk_size: 16` and `esc.checkpoint_chunks: true`
-  first (slower, same results); if that is not enough, add
+  GPU, keep `esc.checkpoint_chunks: true` and set
+  `esc.class_chunk_size: 16` first (slower, same results); if that is
+  not enough, add
   `--batch-size 2` to the `python -u train.py` command in
   `jobs/train.pbs` (this changes the training setup).
 - **Disk space:** each checkpoint is several GB. Only `last.pth` and
