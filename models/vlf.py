@@ -38,6 +38,9 @@ Implementation choices not fixed by the paper (see 03_README_VLF.md):
       12 heads for C = 768
     - FFN hidden size 4 * C, GELU (Swin / ViT default)
     - a linear layer maps the 2C concatenation to C before attention
+    - classes are processed in chunks (class_chunk_size), optionally
+      with gradient checkpointing, to bound memory for large Nc; the
+      output is unchanged (models/chunking.py)
 """
 
 from typing import Optional
@@ -45,6 +48,8 @@ from typing import Optional
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from models.chunking import run_class_chunks
 
 
 DEFAULT_WINDOW_SIZE = 7
@@ -570,6 +575,13 @@ class VisionLanguageFusion(nn.Module):
 
     mlp_ratio : float
         FFN hidden size = mlp_ratio * dim.
+
+    class_chunk_size : int, optional
+        Classes per call (memory only, same output). None = all.
+
+    checkpoint_chunks : bool
+        Recompute each class chunk in the backward pass instead of
+        storing its activations. Only active in training mode.
     """
 
     def __init__(
@@ -580,6 +592,8 @@ class VisionLanguageFusion(nn.Module):
         window_size: int = DEFAULT_WINDOW_SIZE,
         shift: bool = False,
         mlp_ratio: float = DEFAULT_MLP_RATIO,
+        class_chunk_size: Optional[int] = 16,
+        checkpoint_chunks: bool = False,
     ):
         super().__init__()
 
@@ -587,6 +601,8 @@ class VisionLanguageFusion(nn.Module):
         num_heads = dim // DEFAULT_HEAD_DIM if num_heads is None else num_heads
 
         self.dim = dim
+        self.class_chunk_size = class_chunk_size
+        self.checkpoint_chunks = checkpoint_chunks
 
         # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [C, H, W]
         self.corr_embed = nn.Conv2d(1, dim, kernel_size=1)
@@ -631,12 +647,11 @@ class VisionLanguageFusion(nn.Module):
             C'_v&l, [B, Nc, C, H, W].
         """
 
-        batch_size, num_classes, height, width = correlation.shape
-        channels = self.dim
+        num_classes = correlation.shape[1]
 
-        if vision_features.shape[1] != channels:
+        if vision_features.shape[1] != self.dim:
             raise ValueError(
-                f"Expected F'_v with {channels} channels, "
+                f"Expected F'_v with {self.dim} channels, "
                 f"got {vision_features.shape[1]}."
             )
 
@@ -645,6 +660,37 @@ class VisionLanguageFusion(nn.Module):
                 f"{text_features.shape[0]} text features for "
                 f"{num_classes} correlation maps."
             )
+
+        # Classes are independent here: in (b) the keys / values are
+        # F_l only. Every chunk therefore gets the FULL F_l, and the
+        # chunked result equals the unchunked one.
+        return run_class_chunks(
+            self._fuse,
+            correlation,
+            vision_features,
+            text_features,
+            chunk_size=self.class_chunk_size,
+            use_checkpoint=self.checkpoint_chunks and self.training,
+        )
+
+    def _fuse(
+        self,
+        correlation: torch.Tensor,
+        vision_features: torch.Tensor,
+        text_features: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        VLF for one chunk of classes.
+
+        correlation     [B, n, H, W]   chunk of C_v&l
+        vision_features [B, C, H, W]   F'_v
+        text_features   [Nc, C]        full F_l (keys / values)
+
+        returns         [B, n, C, H, W]
+        """
+
+        batch_size, num_classes, height, width = correlation.shape
+        channels = self.dim
 
         # -------------------------------------------------------------
         # (a) image guidance, one problem per (b, n)

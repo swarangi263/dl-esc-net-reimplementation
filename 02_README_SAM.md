@@ -31,7 +31,7 @@ Related READMEs: `01_README_PPG.md` (Section 3.3), `03_README_VLF.md`
 | `scripts/test_sam_block.py` | Synthetic unit test | Checks shapes, weight loading, Eq. (2), class-order invariance, any Nc, chunking / checkpointing, input checks and gradients |
 | `scripts/test_escnet_pipeline.py --stage sam` | Real-data test | COCO-Stuff → CLIP → C_v&l → PPG → prompt encoder → SAM block, for all 4 blocks |
 | `jobs/test_sam_block.pbs` | PBS job | Runs both tests above |
-| `configs/escnet.yaml` (changed) | `sam_block:` section, incl. `class_chunk_size`, `checkpoint_chunks` | See Section 2 |
+| `configs/escnet.yaml` (changed) | `sam_block:` section; `esc.class_chunk_size`, `esc.checkpoint_chunks` | See Section 2 |
 | `requirements.txt` (changed) | CLIP line is now `git+https://github.com/openai/CLIP.git` | The old `OpenAI CLIP` line is not valid for pip |
 
 ### How it works
@@ -162,8 +162,8 @@ The **Source** column says where each value comes from:
 | SAM layer for ESC block i | `i mod 2` (0, 1, 0, 1) | not in paper | SAM has 2 pretrained blocks, the paper needs 4 | Keep. The alternative is (0, 0, 1, 1). |
 | `proj_in` (C → 256) | 1×1 conv | not in paper | CLIP width ≠ SAM width | — |
 | Eq. (2) fusion | 1×1 conv 256 → C on the class mean | paper Eq. (2), adapted | Tied weights make it valid for any Nc (see Section 1) | — |
-| `sam_block.class_chunk_size` | **16** | not in paper | Memory only; bounds how many classes go through one attention call | 16. Lower it if you run out of memory at test time with 847 / 459 classes; `null` = all at once. |
-| `sam_block.checkpoint_chunks` | **true** | not in paper | Memory only; recompute chunks in the backward pass (training only) | true. Set false if memory is plentiful and you want faster training steps. |
+| `esc.class_chunk_size` | **16** | not in paper | Memory only; bounds how many classes go through one call. Shared with the VLF blocks and the decoder. | 16. Lower it if you run out of memory at test time with 847 / 459 classes; `null` = all at once. |
+| `esc.checkpoint_chunks` | **true** | not in paper | Memory only; recompute chunks in the backward pass (training only). Shared with the VLF blocks and the decoder. | true. Set false if memory is plentiful and you want faster training steps. |
 | `sam.model_type` / `sam.checkpoint` | vit_b, `sam_vit_b_01ec64.pth` | not in paper | The decoder architecture is identical for vit_b, l and h; vit_b is the smallest download | vit_b. Try vit_l or vit_h only to compare decoder weights. |
 | lr for SAM two-way blocks + prompt encoder | **2e-6** | paper, Sec. 4.3 | "CLIP encoder and SAM blocks … 2×10⁻⁶" | 2e-6 |
 | lr for `proj_in`, fusion conv | **2e-4** | paper, Sec. 4.3 | "the rest of the model … 2×10⁻⁴" | 2e-4 |

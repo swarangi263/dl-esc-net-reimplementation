@@ -118,6 +118,15 @@ esc:
   # [paper Sec. 4.3] Paper uses four ESC blocks.
   num_blocks: 4
 
+  # [not in paper] Memory only, the output is unchanged.
+  # Classes per call in the SAM blocks, VLF blocks and decoder;
+  # null = all classes at once.
+  class_chunk_size: 16
+
+  # Recompute each class chunk in the backward pass instead of
+  # storing its activations (training only).
+  checkpoint_chunks: true
+
 
 # ============================================================
 # SAM block (paper Sec. 3.4)
@@ -134,14 +143,6 @@ sam_block:
 
   # [not in paper] SAM has only 2 pretrained two-way blocks;
   # ESC block i is initialised from SAM layer (i mod 2).
-
-  # [not in paper] Memory only, the output is unchanged.
-  # Classes per two-way attention call; null = all classes at once.
-  class_chunk_size: 16
-
-  # Recompute each class chunk in the backward pass instead of
-  # storing its activations (training only).
-  checkpoint_chunks: true
 
 
 # ============================================================

@@ -128,6 +128,7 @@ implementation choice.
 | Relative position bias | on | not in paper | Part of Swin | — |
 | `vlf.head_dim` | **64** | not in paper | CLIP's head dim: 8 heads (C=512), 12 heads (C=768) | 64. 32 gives the Swin convention, but doubles the attention memory. |
 | `vlf.mlp_ratio` | **4.0** | not in paper | Swin / ViT default | 4. Lower it (e.g. 2) to cut parameters and memory. |
+| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **16** / **true** | not in paper | Memory only, same output: VLF runs 16 classes per call and recomputes them in the backward pass. Exact because classes don't interact (language attention reads only F_l as keys / values), so every chunk gets the full F_l. Shared with the SAM blocks and the decoder. | Lower the chunk size if A-847 / PC-459 run out of memory. |
 | Linear-attention feature map | elu(x)+1, eps 1e-6 | from the paper's citation [18] | Katharopoulos et al. 2020 | — |
 | Correlation head between blocks | 1×1 conv C → 1, zero-init, residual | not in paper | See design decision 7 | — |
 | lr for all VLF and head parameters | **2e-4** | paper, Sec. 4.3 | New layers | 2e-4 |
@@ -178,6 +179,8 @@ python scripts/test_escnet_pipeline.py --data-root data/coco_stuff164k --stage v
   [ok] ViT-L/14 (padded windows): C'_v&l (1, 3, 768, 24, 24)
   [ok] permuting classes permutes the output (order-agnostic)
   [ok] works with Nc = 1 / 7 / 171
+  [ok] class_chunk_size = 3: same C'_v&l (full F_l in every chunk)
+  [ok] checkpoint_chunks: same gradients as without checkpointing
   [ok] gradient reaches ... (7 lines)
 ```
 
