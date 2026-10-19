@@ -51,6 +51,10 @@ class ESCNetTransform:
     normalize : bool
         Whether to apply OpenAI CLIP normalization.
 
+    resize_mask : bool
+        True for training. False keeps the mask at its original
+        resolution, which is where mIoU is measured (evaluation).
+
     Returns
     -------
     image : torch.FloatTensor
@@ -68,9 +72,11 @@ class ESCNetTransform:
         self,
         image_size: int = 336,
         normalize: bool = True,
+        resize_mask: bool = True,
     ):
         self.image_size = image_size
         self.normalize = normalize
+        self.resize_mask = resize_mask
 
     def __call__(
         self,
@@ -119,14 +125,15 @@ class ESCNetTransform:
         # It would create artificial class IDs.
         # ---------------------------------------------------------
 
-        mask = TF.resize(
-            mask,
-            size=[
-                self.image_size,
-                self.image_size,
-            ],
-            interpolation=InterpolationMode.NEAREST,
-        )
+        if self.resize_mask:
+            mask = TF.resize(
+                mask,
+                size=[
+                    self.image_size,
+                    self.image_size,
+                ],
+                interpolation=InterpolationMode.NEAREST,
+            )
 
         # ---------------------------------------------------------
         # Convert image:
@@ -183,6 +190,7 @@ class ESCNetTransform:
 def build_transform(
     image_size: int = 336,
     normalize: bool = True,
+    resize_mask: bool = True,
 ):
     """
     Helper for constructing the ESC-Net transform.
@@ -197,4 +205,5 @@ def build_transform(
     return ESCNetTransform(
         image_size=image_size,
         normalize=normalize,
+        resize_mask=resize_mask,
     )

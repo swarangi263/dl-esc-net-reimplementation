@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N escnet_train
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=02:00:00
+#PBS -j oe
+#PBS -o logs/train.log
+
+# Short test run by default (ViT-B/16, 500 iterations).
+# Full run, e.g.:
+#   qsub -l walltime=24:00:00 \
+#        -v MODEL=ViT-L/14,ITERATIONS=80000,OUTPUT_DIR=runs/vitl14 jobs/train.pbs
+# Resubmit the same command to resume from OUTPUT_DIR/last.pth.
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+SAM_CHECKPOINT=$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth
+
+MODEL=${MODEL:-ViT-B/16}
+ITERATIONS=${ITERATIONS:-500}
+OUTPUT_DIR=${OUTPUT_DIR:-runs/test_vitb16}
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+nvidia-smi
+
+python -u train.py \
+    --data-root "$DATA_ROOT" \
+    --sam-checkpoint "$SAM_CHECKPOINT" \
+    --model "$MODEL" \
+    --iterations "$ITERATIONS" \
+    --output-dir "$OUTPUT_DIR"
+
+echo "Finished: $(date)"
