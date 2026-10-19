@@ -1,0 +1,39 @@
+#!/bin/bash
+#PBS -N escnet_eval
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
+#PBS -l walltime=02:00:00
+#PBS -j oe
+#PBS -o logs/evaluate.log
+
+# COCO-Stuff val mIoU of a train.py checkpoint. Defaults to the test
+# run; all 5000 val images unless MAX_IMAGES is set, e.g.:
+#   qsub -v CHECKPOINT=runs/vitl14/best.pth jobs/evaluate.pbs
+#   qsub -v CHECKPOINT=runs/test_vitb16/best.pth,MAX_IMAGES=200 jobs/evaluate.pbs
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+
+CHECKPOINT=${CHECKPOINT:-runs/test_vitb16/best.pth}
+MAX_IMAGES=${MAX_IMAGES:-}
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+nvidia-smi
+
+python -u evaluate.py \
+    --checkpoint "$CHECKPOINT" \
+    --data-root "$DATA_ROOT" \
+    ${MAX_IMAGES:+--max-images "$MAX_IMAGES"}
+
+echo "Finished: $(date)"
