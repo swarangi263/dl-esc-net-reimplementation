@@ -389,10 +389,12 @@ jobs/
 ├── test_vlf.pbs
 ├── test_mask_decoder.pbs
 ├── train.pbs
-└── evaluate.pbs
+├── evaluate.pbs
+└── prepare_eval_data.pbs
 ```
 
-`train.pbs` and `evaluate.pbs` are described in Section 7.
+`train.pbs` and `evaluate.pbs` are described in Section 7,
+`prepare_eval_data.pbs` in Section 8.
 
 Submit the jobs from the project root:
 
@@ -504,6 +506,7 @@ Run the tests in this order:
 13. test_mask_decoder.pbs
 14. train.pbs     (short test run, Section 7.2)
 15. evaluate.pbs  (Section 7.5)
+16. prepare_eval_data.pbs, then evaluate.pbs with BENCHMARK=all (Section 8)
 ```
 
 ---
@@ -620,15 +623,163 @@ qsub -l walltime=24:00:00 \
 
 `evaluate.py` measures mIoU (paper Sec. 4.2): each image is fed at
 336 × 336, the prediction is resized to the original label size, and
-one confusion matrix is accumulated over the whole dataset (label 255
-ignored). It prints the IoU of every class and the mIoU.
+one confusion matrix is accumulated over the whole dataset (ignore
+label skipped). It prints the IoU of every class and the mIoU.
 
 ```bash
-qsub jobs/evaluate.pbs                                                     # runs/test_vitb16/best.pth, all 5,000 val images
+qsub jobs/evaluate.pbs                                                     # runs/test_vitb16/best.pth, all 5,000 COCO-Stuff val images
 qsub -v CHECKPOINT=runs/vitl14/best.pth jobs/evaluate.pbs                  # full run
 qsub -v CHECKPOINT=runs/test_vitb16/best.pth,MAX_IMAGES=200 jobs/evaluate.pbs   # quick check
 ```
 
-Currently only COCO-Stuff val2017 is supported. The paper's zero-shot
-benchmarks (ADE20K A-150 / A-847, PASCAL-Context PC-59 / PC-459,
-PASCAL-VOC PAS-20) still need dataset loaders and class lists.
+Job variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CHECKPOINT` | `runs/test_vitb16/best.pth` | checkpoint from `train.py` |
+| `BENCHMARK` | `coco` | `coco`, `a847`, `pc459`, `a150`, `pc59`, `pas20`, `pas20b`, or `all` (the six zero-shot benchmarks, Section 8) |
+| `MAX_IMAGES` | all | first N images of each benchmark |
+| `SLIDING` | off | `SLIDING=1`: CAT-Seg's sliding-window inference (Section 8.4) |
+| `CHUNK` | config | overrides `esc.class_chunk_size`, e.g. `CHUNK=64` if A-847 / PC-459 run out of memory |
+| `FP32` | off | `FP32=1`: evaluate without bf16 autocast, even if the checkpoint was trained with it |
+
+---
+
+## 8. Zero-Shot Evaluation Datasets
+
+The paper trains on COCO-Stuff only and reports mIoU on six unseen
+benchmarks (Table 1). Labels and class names follow CAT-Seg, which
+ESC-Net builds on, so the numbers are comparable.
+
+| `BENCHMARK` | Dataset | Classes | Val images | Download |
+|---|---|---|---|---|
+| `a847` | ADE20K-Full | 847 | 2,000 | registration required |
+| `pc459` | PASCAL-Context | 459 | 5,104 | VOC 2010 + context labels |
+| `a150` | ADE20K | 150 | 2,000 | direct |
+| `pc59` | PASCAL-Context | 59 | 5,104 | VOC 2010 + context labels |
+| `pas20` | PASCAL VOC 2012 | 20 | 1,449 | direct |
+| `pas20b` | PASCAL VOC 2012 | 20 + background | 1,449 | same files as `pas20` |
+
+- **Class lists** are CAT-Seg's, in `datasets/meta/` (trailing spaces
+  removed).
+- **PAS-20** ignores background pixels.
+- **PAS-20b** scores background as a 21st class. The model is
+  prompted with the 20 VOC classes plus 39 PASCAL-Context classes
+  (`voc20b.json`), and any prediction of those 39 counts as
+  background.
+
+### 8.1 Download (login node)
+
+Everything goes into `data/eval` (about 4.3 GB of archives). Use
+`nohup` so the downloads continue after you log out:
+
+```bash
+cd $HOME/scratch/dl-esc-net-reimplementation
+mkdir -p data/eval/downloads && cd data/eval/downloads
+
+nohup wget -c http://data.csail.mit.edu/places/ADEchallenge/ADEChallengeData2016.zip > ade.log 2>&1 &
+nohup wget -c http://host.robots.ox.ac.uk/pascal/VOC/voc2012/VOCtrainval_11-May-2012.tar > voc2012.log 2>&1 &
+nohup wget -c http://host.robots.ox.ac.uk/pascal/VOC/voc2010/VOCtrainval_03-May-2010.tar > voc2010.log 2>&1 &
+nohup wget -c https://roozbehm.info/pascal-context/trainval.tar.gz > context.log 2>&1 &
+
+tail -f voc2012.log     # Ctrl+C stops watching, not the download
+```
+
+If `host.robots.ox.ac.uk` is down, the same VOC 2012 file is at
+`http://pjreddie.com/media/files/VOCtrainval_11-May-2012.tar`.
+
+**A-847 (ADE20K-Full):**
+- Register at https://groups.csail.mit.edu/vision/datasets/ADE20K/request_data/.
+- Download `ADE20K_2021_17_01.zip` into `data/eval/downloads`.
+- Until then, `BENCHMARK=all` skips A-847.
+
+### 8.2 Extract
+
+```bash
+cd $HOME/scratch/dl-esc-net-reimplementation/data/eval
+
+nohup sh -c '
+unzip -q downloads/ADEChallengeData2016.zip &&
+tar xf downloads/VOCtrainval_11-May-2012.tar &&
+tar xf downloads/VOCtrainval_03-May-2010.tar &&
+tar xzf downloads/trainval.tar.gz -C VOCdevkit/VOC2010 &&
+echo done' > extract.log 2>&1 &
+
+# once you have it:
+nohup unzip -q downloads/ADE20K_2021_17_01.zip > extract_847.log 2>&1 &
+```
+
+Both VOC tars extract into the same `VOCdevkit/`. The context labels
+(`trainval/*.mat` and `labels.txt`) must end up in
+`VOCdevkit/VOC2010`. After extracting, delete `downloads/` to free
+space.
+
+### 8.3 Convert the labels
+
+```bash
+git pull
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+pip install scipy                         # reads the PASCAL-Context .mat files
+qsub jobs/prepare_eval_data.pbs           # all datasets; or -v DATASET=voc / a150 / pc / a847
+```
+
+`scripts/prepare_eval_data.py` follows CAT-Seg's
+`datasets/prepare_*.py` and writes:
+
+```text
+data/eval/
+├── ADEChallengeData2016/annotations_detectron2/validation/*.png    a150: label - 1, 0 -> 255 ignore
+├── ADE20K_2021_17_01/images_detectron2/validation/*.jpg           a847: shorter side resized to 512
+├── ADE20K_2021_17_01/annotations_detectron2/validation/*.tif       a847: 16-bit, 65535 ignore
+└── VOCdevkit/
+    ├── VOC2010/annotations_detectron2/pc459_val/*.tif              pc459: 16-bit, label - 1
+    ├── VOC2010/annotations_detectron2/pc59_val/*.png               pc59: 59 classes, rest -> 255
+    ├── VOC2012/annotations_detectron2/val/*.png                    pas20: background -> 255
+    └── VOC2012/annotations_detectron2_bg/val/*.png                 pas20b: background -> 20
+```
+
+There are two differences from CAT-Seg, and neither changes the
+labels:
+- **PC-59 source.** CAT-Seg builds PC-59 from `trainval_merged.json`,
+  but that download link is dead. Here PC-59 comes from the same
+  `.mat` files as PC-459, using the same 59-class mapping. It was
+  checked against `labels.txt`.
+- **VOC masks.** VOC masks are read from the original
+  `SegmentationClass`, so no extra download is needed. CAT-Seg reads
+  `SegmentationClassAug`, whose val masks come from the same VOC
+  annotations.
+
+Check the counts against the table above:
+
+```bash
+ls data/eval/ADEChallengeData2016/annotations_detectron2/validation | wc -l   # 2000
+ls data/eval/VOCdevkit/VOC2010/annotations_detectron2/pc59_val | wc -l        # 5104
+ls data/eval/VOCdevkit/VOC2012/annotations_detectron2/val | wc -l             # 1449
+```
+
+### 8.4 Run
+
+```bash
+qsub -v CHECKPOINT=runs/vitl14/best.pth,BENCHMARK=all jobs/evaluate.pbs
+qsub -v CHECKPOINT=runs/vitl14/best.pth,BENCHMARK=all,SLIDING=1 jobs/evaluate.pbs
+qsub -v CHECKPOINT=runs/test_vitb16/best.pth,BENCHMARK=pas20,MAX_IMAGES=100 jobs/evaluate.pbs   # quick check
+```
+
+The log ends with one mIoU per benchmark (`Summary (mIoU)`).
+
+**Inference modes.** The paper doesn't say how test images are fed,
+so both modes are available. Always state which one a reported number
+used.
+- **Single pass (default):** the whole image is resized to 336.
+- **`SLIDING=1`:** CAT-Seg's `eval.sh` setting.
+  - The image is resized to 640 × 640 and split into 2 × 2 crops of
+    384 (stride 256). The whole image is added as a fifth input.
+  - Every input is resized to 336.
+  - Scores are averaged where crops overlap, then averaged with the
+    whole-image scores.
+  - This is about 5× slower and uses more memory.
+
+**Memory.** A-847 and PC-459 prompt 847 and 459 classes. If they run
+out of memory, add `CHUNK=64`. That's slower but gives the same
+results.

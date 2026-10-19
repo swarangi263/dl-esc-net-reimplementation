@@ -6,4 +6,5 @@ numpy
 Pillow
 matplotlib
 PyYAML
+scipy
 tqdm

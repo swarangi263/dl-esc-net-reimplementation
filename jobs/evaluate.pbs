@@ -1,24 +1,36 @@
 #!/bin/bash
 #PBS -N escnet_eval
 #PBS -q normal
-#PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
-#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=06:00:00
 #PBS -j oe
 #PBS -o logs/
 #PBS -k oed
 
-# COCO-Stuff val mIoU of a train.py checkpoint. Defaults to the test
-# run; all 5000 val images unless MAX_IMAGES is set, e.g.:
-#   qsub -v CHECKPOINT=runs/vitl14/best.pth jobs/evaluate.pbs
+# mIoU of a train.py checkpoint. BENCHMARK is coco (COCO-Stuff val),
+# one of a847 pc459 a150 pc59 pas20 pas20b, or all (the six zero-shot
+# benchmarks; missing ones are skipped). Examples:
 #   qsub -v CHECKPOINT=runs/test_vitb16/best.pth,MAX_IMAGES=200 jobs/evaluate.pbs
+#   qsub -v CHECKPOINT=runs/vitl14/best.pth,BENCHMARK=all jobs/evaluate.pbs
+#   qsub -v CHECKPOINT=runs/vitl14/best.pth,BENCHMARK=all,SLIDING=1 jobs/evaluate.pbs
+#   qsub -v CHECKPOINT=runs/vitl14/best.pth,BENCHMARK=a847,CHUNK=64 jobs/evaluate.pbs
 
 set -euo pipefail
 
 PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
-DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
 
 CHECKPOINT=${CHECKPOINT:-runs/test_vitb16/best.pth}
+BENCHMARK=${BENCHMARK:-coco}
 MAX_IMAGES=${MAX_IMAGES:-}
+SLIDING=${SLIDING:-}
+CHUNK=${CHUNK:-}
+FP32=${FP32:-}
+
+if [ "$BENCHMARK" = coco ]; then
+    DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+else
+    DATA_ROOT=$PROJECT_ROOT/data/eval
+fi
 
 cd "$PROJECT_ROOT"
 
@@ -34,7 +46,11 @@ nvidia-smi
 
 python -u evaluate.py \
     --checkpoint "$CHECKPOINT" \
+    --benchmark "$BENCHMARK" \
     --data-root "$DATA_ROOT" \
-    ${MAX_IMAGES:+--max-images "$MAX_IMAGES"}
+    ${MAX_IMAGES:+--max-images "$MAX_IMAGES"} \
+    ${SLIDING:+--sliding-window} \
+    ${FP32:+--fp32} \
+    ${CHUNK:+--class-chunk-size "$CHUNK"}
 
 echo "Finished: $(date)"
