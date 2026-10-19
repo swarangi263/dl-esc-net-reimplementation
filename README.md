@@ -387,8 +387,12 @@ jobs/
 ├── visualize_ppg.pbs
 ├── test_sam_block.pbs
 ├── test_vlf.pbs
-└── test_mask_decoder.pbs
+├── test_mask_decoder.pbs
+├── train.pbs
+└── evaluate.pbs
 ```
+
+`train.pbs` and `evaluate.pbs` are described in Section 7.
 
 Submit the jobs from the project root:
 
@@ -498,4 +502,131 @@ Run the tests in this order:
 11. test_sam_block.pbs
 12. test_vlf.pbs
 13. test_mask_decoder.pbs
+14. train.pbs     (short test run, Section 7.2)
+15. evaluate.pbs  (Section 7.5)
 ```
+
+---
+
+## 7. Training and Evaluation
+
+### 7.1 What `train.py` does
+
+Trains ESC-Net on COCO-Stuff train2017 (171 classes) on a single GPU.
+
+| Setting | Value | Source |
+|---|---|---|
+| Input size | 336 × 336 | paper, Sec. 4.3 |
+| Optimizer | AdamW, lr 2e-6 (CLIP + SAM), 2e-4 (rest) | paper, Sec. 4.3 |
+| Weight decay | 1e-4 | not in paper (CAT-Seg) |
+| Iterations / batch size | 80,000 / 4 | not in paper (CAT-Seg) |
+| Learning-rate schedule | cosine decay to 0 | not in paper (CAT-Seg) |
+| Loss | per-pixel binary cross-entropy over the classes, label 255 ignored | not in paper (CAT-Seg) |
+| Mixed precision | bf16, off by default (`train.amp_bf16`) | not in paper |
+
+All values are in the `optimizer:` and `train:` sections of
+`configs/escnet.yaml`. `--model`, `--iterations` and `--batch-size`
+override the config for a single run.
+
+Output in `runs/<OUTPUT_DIR>/`:
+
+- `last.pth`: written every 2,000 iterations and at the end. If it
+  exists when the job starts, training **resumes** from it.
+- `best.pth`: the checkpoint with the best COCO-Stuff val mIoU so far.
+  Val mIoU is measured on the first 500 val images every 5,000
+  iterations and at the last iteration.
+
+Both files store the config they were trained with, so evaluation
+always rebuilds the matching model.
+
+### 7.2 Short test run
+
+Before the full run, check that training works end to end. The
+default job trains ViT-B/16 for 500 iterations (about 2,000 images),
+then evaluates on 500 val images:
+
+```bash
+cd $HOME/dl-esc-net-reimplementation    # project root
+git pull
+mkdir -p logs
+qsub jobs/train.pbs
+```
+
+`qsub` prints the job ID, e.g. `25878978.pbs101`.
+
+The job files use `$HOME/scratch/dl-esc-net-reimplementation` and
+`$HOME/scratch/conda_envs/escnet`. If the project and environment live
+in your home folder instead, link them once (the links take no space):
+
+```bash
+mkdir -p $HOME/scratch/conda_envs
+ln -s $HOME/dl-esc-net-reimplementation $HOME/scratch/dl-esc-net-reimplementation
+ln -s $HOME/conda_envs/escnet $HOME/scratch/conda_envs/escnet
+```
+
+### 7.3 Monitoring a job
+
+```bash
+qstat -u $USER                            # Q = queued, R = running
+qstat -f <job ID> | grep -i comment       # why a queued job is waiting
+tail -f logs/<job ID>*                    # live log (Ctrl+C stops viewing only)
+```
+
+- **Queue:** jobs are submitted to `normal`, which only routes them.
+  PBS moves them to a GPU queue (e.g. `gdev` for short jobs). A
+  comment like `would exceed overall limit on resource ngpus` means
+  that queue's GPUs are all in use; the job starts by itself later.
+- **Logs:** every job writes its own file to `logs/`, named by job ID.
+  `train.pbs` and `evaluate.pbs` write it while the job runs
+  (`#PBS -k oed`); other jobs write it when they end.
+
+A healthy training log shows:
+
+```text
+[COCOStuffDataset] Found 118287 samples.
+Training ViT-B/16 for 500 iterations, batch 4, bf16=False
+iter     50/500 | loss ... | lr ... | ... s/it | mem ... GB
+...
+iter    500 | COCO-Stuff val mIoU (500 images): ...
+Done. Best COCO-Stuff val mIoU: ...
+```
+
+The loss should fall clearly. mIoU after 500 iterations is low; this
+run only checks the pipeline. Note `s/it` (80,000 iterations take
+about 22 hours at 1 s/it) and `mem` (peak GPU memory) to plan the full
+run.
+
+### 7.4 Full training run
+
+```bash
+qsub -l walltime=24:00:00 \
+     -v MODEL=ViT-L/14,ITERATIONS=80000,OUTPUT_DIR=runs/vitl14 \
+     jobs/train.pbs
+```
+
+- **Walltime:** if the job is stopped by its time limit, submit the
+  **same command** again. It resumes from `runs/vitl14/last.pth`
+  (at most 2,000 iterations are repeated).
+- **Out of memory:** the paper used 4 GPUs (batch 4 in total). On one
+  GPU, set `train.amp_bf16: true` first; if that is not enough, add
+  `--batch-size 2` to the `python -u train.py` command in
+  `jobs/train.pbs` (this changes the training setup).
+- **Disk space:** each checkpoint is several GB. Only `last.pth` and
+  `best.pth` are kept per run.
+
+### 7.5 Evaluation
+
+`evaluate.py` measures mIoU (paper Sec. 4.2): each image is fed at
+336 × 336, the prediction is resized to the original label size, and
+one confusion matrix is accumulated over the whole dataset (label 255
+ignored). It prints the IoU of every class and the mIoU.
+
+```bash
+qsub jobs/evaluate.pbs                                                     # runs/test_vitb16/best.pth, all 5,000 val images
+qsub -v CHECKPOINT=runs/vitl14/best.pth jobs/evaluate.pbs                  # full run
+qsub -v CHECKPOINT=runs/test_vitb16/best.pth,MAX_IMAGES=200 jobs/evaluate.pbs   # quick check
+```
+
+Currently only COCO-Stuff val2017 is supported. The paper's zero-shot
+benchmarks (ADE20K A-150 / A-847, PASCAL-Context PC-59 / PC-459,
+PASCAL-VOC PAS-20) still need dataset loaders and class lists.
