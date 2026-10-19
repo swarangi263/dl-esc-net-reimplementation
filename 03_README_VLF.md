@@ -128,7 +128,7 @@ implementation choice.
 | Relative position bias | on | not in paper | Part of Swin | — |
 | `vlf.head_dim` | **64** | not in paper | CLIP's head dim: 8 heads (C=512), 12 heads (C=768) | 64. 32 gives the Swin convention, but doubles the attention memory. |
 | `vlf.mlp_ratio` | **4.0** | not in paper | Swin / ViT default | 4. Lower it (e.g. 2) to cut parameters and memory. |
-| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **16** / **true** | not in paper | Memory only, same output: VLF runs 16 classes per call and recomputes them in the backward pass. Exact because classes don't interact (language attention reads only F_l as keys / values), so every chunk gets the full F_l. Shared with the SAM blocks and the decoder. | Lower the chunk size if A-847 / PC-459 run out of memory. |
+| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **null** / **false** | not in paper | Memory only, same output: with e.g. 16 / true, VLF runs 16 classes per call and recomputes them in the backward pass. Exact because classes don't interact (language attention reads only F_l as keys / values), so every chunk gets the full F_l. Shared with the SAM blocks and the decoder. | null / false for speed. Set 16 / true if A-847 / PC-459 or ViT-L/14 run out of memory. |
 | Linear-attention feature map | elu(x)+1, eps 1e-6 | from the paper's citation [18] | Katharopoulos et al. 2020 | — |
 | Correlation head between blocks | 1×1 conv C → 1, zero-init, residual | not in paper | See design decision 7 | — |
 | lr for all VLF and head parameters | **2e-4** | paper, Sec. 4.3 | New layers | 2e-4 |

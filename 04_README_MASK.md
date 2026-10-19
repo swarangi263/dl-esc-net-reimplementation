@@ -126,7 +126,7 @@ implementation choice.
 | `decoder.decoder_dims` | **[128, 64, 32]** | not in paper | Stem width, then one width per stage; small because decoding runs B·Nc times | [128, 64, 32]. Lower to [64, 32, 16] if out of memory. |
 | `decoder.skip_dims` | **[32, 16]** | not in paper | 1×1 projection width of each CLIP skip | [32, 16] |
 | `decoder.skip_layers` | **null** = auto (2/3, 1/3 depth): ViT-B (8, 4), ViT-L (16, 8) | not in paper | Spread over CLIP's depth; deeper layer to the coarser stage | auto |
-| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **16** / **true** | not in paper | Memory only, same output: the decoder runs 16 classes per call and recomputes them in the backward pass. Exact because each class is decoded independently. Shared with the SAM and VLF blocks. | Lower the chunk size if A-847 / PC-459 run out of memory. |
+| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **null** / **false** | not in paper | Memory only, same output: with e.g. 16 / true, the decoder runs 16 classes per call and recomputes them in the backward pass. Exact because each class is decoded independently. Shared with the SAM and VLF blocks. | null / false for speed. Set 16 / true if A-847 / PC-459 or ViT-L/14 run out of memory. |
 | Upsampling stages | 2 (×4 total) | not in paper | Implied by the 2 skip layers | — |
 | Normalisation / activation | GroupNorm (16 ch/group) / ReLU | not in paper | Batch-independent (each class is decoded separately) | — |
 | Training loss | not part of the model; CE in the smoke test only | not in paper | The paper doesn't state its loss | Decide when implementing training |

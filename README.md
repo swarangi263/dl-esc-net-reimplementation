@@ -522,7 +522,7 @@ Trains ESC-Net on COCO-Stuff train2017 (171 classes) on a single GPU.
 | Iterations / batch size | 80,000 / 4 | not in paper (CAT-Seg) |
 | Learning-rate schedule | cosine decay to 0 | not in paper (CAT-Seg) |
 | Loss | per-pixel binary cross-entropy over the classes, label 255 ignored | not in paper (CAT-Seg) |
-| Mixed precision | bf16, off by default (`train.amp_bf16`) | not in paper |
+| Mixed precision | bf16 (`train.amp_bf16: true`) | not in paper |
 
 All values are in the `optimizer:` and `train:` sections of
 `configs/escnet.yaml`. `--model`, `--iterations` and `--batch-size`
@@ -608,7 +608,8 @@ qsub -l walltime=24:00:00 \
   **same command** again. It resumes from `runs/vitl14/last.pth`
   (at most 2,000 iterations are repeated).
 - **Out of memory:** the paper used 4 GPUs (batch 4 in total). On one
-  GPU, set `train.amp_bf16: true` first; if that is not enough, add
+  GPU, set `esc.class_chunk_size: 16` and `esc.checkpoint_chunks: true`
+  first (slower, same results); if that is not enough, add
   `--batch-size 2` to the `python -u train.py` command in
   `jobs/train.pbs` (this changes the training setup).
 - **Disk space:** each checkpoint is several GB. Only `last.pth` and
