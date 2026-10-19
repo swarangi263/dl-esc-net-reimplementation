@@ -5,6 +5,7 @@
 #PBS -l walltime=02:00:00
 #PBS -j oe
 #PBS -o logs/
+#PBS -k oed
 
 # COCO-Stuff val mIoU of a train.py checkpoint. Defaults to the test
 # run; all 5000 val images unless MAX_IMAGES is set, e.g.:
