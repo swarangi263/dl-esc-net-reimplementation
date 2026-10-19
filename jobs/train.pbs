@@ -4,7 +4,7 @@
 #PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
 #PBS -l walltime=02:00:00
 #PBS -j oe
-#PBS -o logs/train.log
+#PBS -o logs/
 
 # Short test run by default (ViT-B/16, 500 iterations).
 # Full run, e.g.:

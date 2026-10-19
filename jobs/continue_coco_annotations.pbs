@@ -4,7 +4,7 @@
 #PBS -l select=1:ncpus=4:mem=8gb
 #PBS -l walltime=04:00:00
 #PBS -j oe
-#PBS -o logs/coco_extract_continue.log
+#PBS -o logs/
 
 et -euo pipefail
 

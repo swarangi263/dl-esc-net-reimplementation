@@ -217,8 +217,8 @@ You can run the whole stage with one job:
 qsub jobs/test_sam_block.pbs
 ```
 
-The log goes to `logs/test_sam_block.log`. Or run the two steps
-interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset or CLIP, and runs
 on GPU or CPU:

@@ -4,7 +4,7 @@
 #PBS -l select=1:ncpus=8:mem=32gb:ngpus=1
 #PBS -l walltime=02:00:00
 #PBS -j oe
-#PBS -o logs/evaluate.log
+#PBS -o logs/
 
 # COCO-Stuff val mIoU of a train.py checkpoint. Defaults to the test
 # run; all 5000 val images unless MAX_IMAGES is set, e.g.:

@@ -150,8 +150,8 @@ You can run the whole stage with one job:
 qsub jobs/test_mask_decoder.pbs
 ```
 
-The log goes to `logs/test_mask_decoder.log`. The job asks for 64 GB of
-host RAM and 1 GPU. Or run the two steps interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+The job asks for 64 GB of host RAM and 1 GPU. Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset, CLIP or SAM, and
 runs on GPU or CPU:

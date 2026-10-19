@@ -148,8 +148,8 @@ You can run the whole stage with one job:
 qsub jobs/test_vlf.pbs
 ```
 
-The log goes to `logs/test_vlf.log`. Or run the two steps
-interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset, CLIP or SAM, and
 runs on GPU or CPU:

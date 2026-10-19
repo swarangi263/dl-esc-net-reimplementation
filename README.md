@@ -450,8 +450,7 @@ qsub jobs/test_ppg_pipeline.pbs
 qsub jobs/visualize_ppg.pbs
 ```
 
-Logs go to `logs/test_ppg.log`, `logs/test_ppg_pipeline.log` and
-`logs/visualize_ppg.log`. Images go to `outputs/ppg_vis/`.
+Logs go to `logs/`, one file per job named by job ID. Images go to `outputs/ppg_vis/`.
 
 ### SAM Block (unit test + pipeline up to SAM block)
 
@@ -471,8 +470,7 @@ qsub jobs/test_vlf.pbs
 qsub jobs/test_mask_decoder.pbs
 ```
 
-Logs go to `logs/test_sam_block.log`, `logs/test_vlf.log` and
-`logs/test_mask_decoder.log`.
+Logs go to `logs/`, one file per job named by job ID.
 
 Check submitted jobs:
 

@@ -4,7 +4,7 @@
 #PBS -l select=1:ncpus=8:mem=32gb
 #PBS -l walltime=00:30:00
 #PBS -j oe
-#PBS -o logs/test_dataloader.log
+#PBS -o logs/
 set -euo pipefail
 
 PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
