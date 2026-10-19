@@ -173,7 +173,6 @@ def main():
 
     val_loader = build_val_loader(
         root,
-        image_size,
         max_images=train_cfg["eval_images"],
         num_workers=train_cfg["num_workers"],
     )
@@ -237,8 +236,9 @@ def main():
 
         if step % train_cfg["eval_every"] == 0 or step == iterations:
 
+            # fp32: bf16 logits may be too coarse for the arg-max.
             miou = evaluate(
-                model, val_loader, TRAIN_CLASS_NAMES, amp_bf16=amp_bf16,
+                model, val_loader, TRAIN_CLASS_NAMES, amp_bf16=False,
             )["miou"]
 
             print(

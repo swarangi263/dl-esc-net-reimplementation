@@ -43,10 +43,11 @@ class ESCNetTransform:
 
     Parameters
     ----------
-    image_size : int
+    image_size : int or None
         Target spatial resolution.
 
-        ESC-Net uses 336 x 336 according to the paper.
+        ESC-Net uses 336 x 336 according to the paper. None keeps
+        the original image size (evaluation resizes on the GPU).
 
     normalize : bool
         Whether to apply OpenAI CLIP normalization.
@@ -108,15 +109,16 @@ class ESCNetTransform:
         # Bicubic interpolation is appropriate for RGB imagery.
         # ---------------------------------------------------------
 
-        image = TF.resize(
-            image,
-            size=[
-                self.image_size,
-                self.image_size,
-            ],
-            interpolation=InterpolationMode.BICUBIC,
-            antialias=True,
-        )
+        if self.image_size is not None:
+            image = TF.resize(
+                image,
+                size=[
+                    self.image_size,
+                    self.image_size,
+                ],
+                interpolation=InterpolationMode.BICUBIC,
+                antialias=True,
+            )
 
         # ---------------------------------------------------------
         # Resize semantic segmentation mask
