@@ -85,7 +85,7 @@ command-line flags on the new scripts.
 | Key | Default | What it controls | Why this default | Suggested range / when to change |
 |---|---|---|---|---|
 | `num_objects` (N_o) | **5** | Max pseudo points and masks per class | Given in the paper (Sec. 4.3) | Keep at 5 to match the paper. 1–3 for a cheaper ablation. |
-| `softmax_dim` | **`"class"`** | Whether the softmax in Fig. 3 (b) runs over classes per pixel or over pixels per class | Makes α an absolute probability and keeps classes disjoint at α ≥ 0.5 | `"spatial"` only as an ablation. Then set α to about `1/(H·W)` (0.0023 for 21×21). |
+| `softmax_dim` | **`"class"`** | Whether the softmax in Fig. 3 (b) runs over classes per pixel or over pixels per class | Makes α an absolute probability and keeps classes disjoint at α ≥ 0.5 | `"spatial"` only as an ablation. Each class map is then divided by its maximum, so α is relative to the peak (0.5 = half the peak); use a milder temperature, e.g. 0.05. |
 | `temperature` | **0.01** | Correlation is divided by it before the softmax | Equal to CLIP's logit scale of 100. Without it the 171-way softmax is almost flat. | 0.01–0.05. **Lower** makes the map sharper (fewer, more confident cells). **Higher** makes it smoother. |
 | `alpha` (α) | **0.5** | Threshold for the binary candidate mask, Fig. 3 (c) | The smallest value that guarantees no pixel belongs to two classes | 0.3–0.6. Lower it if too few classes get prompts (low class recall). Raise it if precision or hit rate is low. |
 | `kmeans_iters` | **10** | Lloyd iterations of the batched k-means | Converges on a 21×21 grid in a few iterations, and the cost is negligible | 5–20. The result rarely changes beyond 10. |

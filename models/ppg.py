@@ -294,9 +294,10 @@ class PseudoPromptGenerator(nn.Module):
             alpha is then an absolute probability.
 
         "spatial":
-            softmax over the H*W pixels of each class map.
-            Values sum to 1 per class, so alpha must be on the order
-            of 1 / (H*W).
+            softmax over the H*W pixels of each class map, divided
+            by its maximum (peak = 1). alpha is then relative to the
+            peak: 0.5 keeps pixels within temperature * ln 2 of the
+            class's highest correlation.
 
     kmeans_iters : int
         Lloyd iterations for the region clustering.
@@ -370,12 +371,16 @@ class PseudoPromptGenerator(nn.Module):
 
         batch_size, num_classes, height, width = logits.shape
 
-        return logits.flatten(2).softmax(dim=-1).view(
+        probability = logits.flatten(2).softmax(dim=-1).view(
             batch_size,
             num_classes,
             height,
             width,
         )
+
+        # Peak = 1, so the mask prompt is positive (object) inside the
+        # region; raw values (sum 1 over H*W) all map to SAM background.
+        return probability / probability.amax(dim=(-2, -1), keepdim=True)
 
     # -----------------------------------------------------------------
     # Forward
