@@ -205,6 +205,10 @@ optimizer:
   # [not in paper, CAT-Seg] AdamW weight decay.
   weight_decay: 0.0001
 
+  # [not in paper, CAT-Seg SOLVER.CLIP_GRADIENTS] clip the L2 norm
+  # of all gradients together ("full_model") to this value.
+  grad_clip_norm: 0.01
+
 
 # ============================================================
 # Training (train.py). The paper only gives the optimizer and

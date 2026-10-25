@@ -522,6 +522,7 @@ Trains ESC-Net on COCO-Stuff train2017 (171 classes) on a single GPU.
 | Input size | 336 × 336 | paper, Sec. 4.3 |
 | Optimizer | AdamW, lr 2e-6 (CLIP + SAM), 2e-4 (rest) | paper, Sec. 4.3 |
 | Weight decay | 1e-4 | not in paper (CAT-Seg) |
+| Gradient clipping | L2 norm of all gradients ≤ 0.01 | not in paper (CAT-Seg) |
 | Iterations / batch size | 80,000 / 4 | not in paper (CAT-Seg) |
 | Learning-rate schedule | cosine decay to 0 | not in paper (CAT-Seg) |
 | Loss | per-pixel binary cross-entropy over the classes, label 255 ignored | not in paper (CAT-Seg) |

@@ -214,6 +214,9 @@ def main():
 
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(
+            model.parameters(), config["optimizer"]["grad_clip_norm"],
+        )
         optimizer.step()
         scheduler.step()
 
