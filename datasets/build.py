@@ -24,14 +24,19 @@ def build_coco_stuff_dataset(
     image_dir,
     mask_dir,
     image_size=336,
+    resize_mask=True,
 ):
     """
     Construct a COCO-Stuff dataset for ESC-Net.
+
+    resize_mask=False keeps masks at their original resolution for
+    mIoU evaluation (use batch size 1, sizes differ per image).
     """
 
     transform = build_transform(
         image_size=image_size,
         normalize=True,
+        resize_mask=resize_mask,
     )
 
     dataset = COCOStuffDataset(

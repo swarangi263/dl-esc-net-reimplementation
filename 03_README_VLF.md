@@ -1,14 +1,12 @@
 # ESC-Net: Vision-Language Fusion, VLF (paper Section 3.5)
 
-Branch: `anan-ppg`
-
 VLF refines the correlation map using two kinds of guidance:
 - **image guidance:** the SAM-refined feature F′_v from the SAM block
-  (`README_SAM.md`)
+  (`02_README_SAM.md`)
 - **text guidance:** the CLIP text features F_l
 
 Its output C′_v&l `[B, Nc, C, H, W]` goes to the next ESC block, or
-to the mask decoder after the last block (`README_MASK.md`).
+to the mask decoder after the last block (`04_README_MASK.md`).
 
 ```
              (a) vision attention, per class                (b) language attention, per pixel
@@ -130,6 +128,7 @@ implementation choice.
 | Relative position bias | on | not in paper | Part of Swin | — |
 | `vlf.head_dim` | **64** | not in paper | CLIP's head dim: 8 heads (C=512), 12 heads (C=768) | 64. 32 gives the Swin convention, but doubles the attention memory. |
 | `vlf.mlp_ratio` | **4.0** | not in paper | Swin / ViT default | 4. Lower it (e.g. 2) to cut parameters and memory. |
+| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **null** / **true** | not in paper | Memory only, same output: with e.g. 16 / true, VLF runs 16 classes per call and recomputes them in the backward pass. Exact because classes don't interact (language attention reads only F_l as keys / values), so every chunk gets the full F_l. Shared with the SAM blocks and the decoder. | null / true (training without checkpointing runs out of memory). Set the chunk size to 16 if A-847 / PC-459 or ViT-L/14 run out of memory. |
 | Linear-attention feature map | elu(x)+1, eps 1e-6 | from the paper's citation [18] | Katharopoulos et al. 2020 | — |
 | Correlation head between blocks | 1×1 conv C → 1, zero-init, residual | not in paper | See design decision 7 | — |
 | lr for all VLF and head parameters | **2e-4** | paper, Sec. 4.3 | New layers | 2e-4 |
@@ -138,7 +137,7 @@ implementation choice.
 
 ## 3. How to run up to VLF (no mask decoder) and verify it
 
-Prerequisites are the same as `README_SAM.md` §3.1. Also, the SAM
+Prerequisites are the same as `02_README_SAM.md` §3.1. Also, the SAM
 block test (`jobs/test_sam_block.pbs`) should pass first.
 
 ### 3.1 Run
@@ -149,8 +148,8 @@ You can run the whole stage with one job:
 qsub jobs/test_vlf.pbs
 ```
 
-The log goes to `logs/test_vlf.log`. Or run the two steps
-interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset, CLIP or SAM, and
 runs on GPU or CPU:
@@ -180,6 +179,8 @@ python scripts/test_escnet_pipeline.py --data-root data/coco_stuff164k --stage v
   [ok] ViT-L/14 (padded windows): C'_v&l (1, 3, 768, 24, 24)
   [ok] permuting classes permutes the output (order-agnostic)
   [ok] works with Nc = 1 / 7 / 171
+  [ok] class_chunk_size = 3: same C'_v&l (full F_l in every chunk)
+  [ok] checkpoint_chunks: same gradients as without checkpointing
   [ok] gradient reaches ... (7 lines)
 ```
 
@@ -191,7 +192,7 @@ the 4 ESC blocks, check:
   `next C_v&l == C_v&l (init): yes`. This confirms the zero-initialised
   heads. Before training, every block's PPG gets the same map as block
   1.
-- **SAM-block lines,** as in `README_SAM.md` §3.3.
+- **SAM-block lines,** as in `02_README_SAM.md` §3.3.
 - **Peak GPU memory.** The VLF holds B·Nc copies of a `[H, W, 2C]`
   tensor per block. If you run out of memory, use `--batch-size 1`.
 
@@ -201,4 +202,4 @@ the 4 ESC blocks, check:
   training, e.g. by repeating Figure 6's per-block activation maps
   with a trained model.
 - **The mask decoder and the full forward/backward pass.** See
-  `README_MASK.md`.
+  `04_README_MASK.md`.

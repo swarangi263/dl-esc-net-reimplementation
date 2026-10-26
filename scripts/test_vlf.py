@@ -17,6 +17,8 @@ Checks:
     - order-agnostic: permuting the classes (correlation + text)
       permutes the output the same way
     - any number of classes (Nc = 1, 7, 171)
+    - class chunking and gradient checkpointing do not change the
+      output or the gradients
     - shifted and non-shifted blocks differ
     - gradients reach every sub-module
 """
@@ -293,6 +295,40 @@ def main():
             tuple(out_n.shape) == (1, num_classes, 512, 21, 21),
             f"works with Nc = {num_classes}",
         )
+
+    # ------------------------------------------------------------
+    # Class chunking / checkpointing (memory only, same result)
+    # ------------------------------------------------------------
+
+    # 3 does not divide Nc = 7: chunks of 3 + 3 + 1 classes.
+    vlf.class_chunk_size = 3
+
+    with torch.no_grad():
+        out_chunked = vlf(corr, vision, text)
+
+    check(
+        torch.allclose(out_chunked, out, atol=1e-5),
+        "class_chunk_size = 3: same C'_v&l (full F_l in every chunk)",
+    )
+
+    grads = []
+
+    for use_checkpoint in (False, True):
+
+        vlf.checkpoint_chunks = use_checkpoint
+        vlf.zero_grad()
+
+        vlf(corr, vision, text).pow(2).mean().backward()
+
+        grads.append(vlf.language_block.attn.k_proj.weight.grad.clone())
+
+    check(
+        torch.allclose(grads[0], grads[1], atol=1e-6),
+        "checkpoint_chunks: same gradients as without checkpointing",
+    )
+
+    vlf.class_chunk_size = 16
+    vlf.checkpoint_chunks = False
 
     # ------------------------------------------------------------
     # Shift changes the result

@@ -16,6 +16,9 @@ Checks:
       then averaged (tied-weight concat conv)
     - output independent of class order
     - works for any number of classes (Nc = 1, 2, 4)
+    - class chunking (1, 3, all) and gradient checkpointing do not
+      change the output or the gradients
+    - mismatched inputs are rejected with a ValueError
     - the prompts change the per-class refined features
     - gradients reach proj_in, the SAM two-way block and the fusion
     - ViT-L/14 sizes (C=768, 24x24 grid)
@@ -236,6 +239,78 @@ def main():
             tuple(out.shape) == (B, VISION_DIM, GRID, GRID),
             f"works with Nc = {num_classes}",
         )
+
+    # ------------------------------------------------------------
+    # Class chunking (memory option, must not change the output)
+    # ------------------------------------------------------------
+
+    default_chunk_size = block.class_chunk_size
+
+    # 3 does not divide Nc = 4: chunks of 3 + 1 classes.
+    for chunk_size in (1, 3, None):
+
+        block.class_chunk_size = chunk_size
+
+        refined_chunked, per_class_chunked = block(
+            F_v, sparse, dense, dense_pe,
+            return_per_class=True,
+        )
+
+        check(
+            torch.allclose(refined, refined_chunked, atol=1e-5)
+            and torch.allclose(per_class, per_class_chunked, atol=1e-5),
+            f"class_chunk_size = {chunk_size}: same F'_v and per-class maps",
+        )
+
+    # Gradient checkpointing: same gradients as a plain backward pass.
+    block.train()
+    block.class_chunk_size = 3
+
+    grads = []
+
+    for use_checkpoint in (False, True):
+
+        block.checkpoint_chunks = use_checkpoint
+        block.zero_grad()
+
+        block(F_v, sparse, dense, dense_pe).pow(2).mean().backward()
+
+        grads.append(
+            block.two_way.cross_attn_image_to_token.q_proj.weight.grad.clone()
+        )
+
+    check(
+        torch.allclose(grads[0], grads[1], atol=1e-6),
+        "checkpoint_chunks: same gradients as without checkpointing",
+    )
+
+    block.checkpoint_chunks = False
+    block.class_chunk_size = default_chunk_size
+
+    # ------------------------------------------------------------
+    # Input checks
+    # ------------------------------------------------------------
+
+    bad_inputs = {
+        "sparse prompts with wrong batch size":
+            (F_v, sparse[:1], dense, dense_pe),
+        "dense prompts with wrong class count":
+            (F_v, sparse, dense[:, :2], dense_pe),
+        "dense_pe on the wrong grid":
+            (F_v, sparse, dense, dense_pe[..., :-1, :-1]),
+        "integer F_v":
+            (F_v.long(), sparse, dense, dense_pe),
+    }
+
+    for name, inputs in bad_inputs.items():
+
+        try:
+            block(*inputs)
+            raised = False
+        except ValueError:
+            raised = True
+
+        check(raised, f"rejects {name}")
 
     # ------------------------------------------------------------
     # Prompts matter

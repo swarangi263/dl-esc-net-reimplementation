@@ -1,7 +1,5 @@
 # ESC-Net: SAM Block (paper Section 3.4)
 
-Branch: `anan-ppg`
-
 The SAM block takes SAM's **pretrained** mask-decoder transformer block
 (a "two-way attention block") and uses it to refine the CLIP image
 feature F_v, guided by the pseudo prompts that PPG made (Section 3.3).
@@ -15,8 +13,8 @@ F_v ──► 1x1 conv C→256 ──► + P_dense ──► SAM two-way block �
                          mean over classes ──► Eq.(2) 1x1 conv 256→C ──► F'_v
 ```
 
-Related READMEs: `README_PPG.md` (Section 3.3), `README_VLF.md`
-(Section 3.5) and `README_MASK.md` (Section 3.6 and the full model).
+Related READMEs: `01_README_PPG.md` (Section 3.3), `03_README_VLF.md`
+(Section 3.5) and `04_README_MASK.md` (Section 3.6 and the full model).
 
 ---
 
@@ -29,14 +27,17 @@ Related READMEs: `README_PPG.md` (Section 3.3), `README_VLF.md`
 | `models/sam_block.py` | `SAMBlock` | Section 3.4 / Eq. (2): prompt self-attention, then bidirectional cross-attention, then 1×1 conv fusion |
 | `models/sam_prompt.py` (changed) | `load_sam_checkpoint`, `load_sam_submodule_weights`; the bridge now also accepts an already-loaded state dict | The SAM checkpoint (~375 MB) is read **once** and shared by the prompt encoder and all 4 SAM blocks |
 | `models/escnet.py` | `ESCNet.esc_block(..., stop_after_sam=True)` | Runs one ESC block up to the SAM block, so this stage can be tested on its own |
-| `scripts/test_sam_block.py` | Synthetic unit test | Checks shapes, weight loading, Eq. (2), class-order invariance, any Nc and gradients |
+| `models/sam_block.py` (changed) | Class chunking, gradient checkpointing, input checks | Fit large class counts in memory and catch mismatched inputs early; see "Memory" and "Input checks" below |
+| `scripts/test_sam_block.py` | Synthetic unit test | Checks shapes, weight loading, Eq. (2), class-order invariance, any Nc, chunking / checkpointing, input checks and gradients |
 | `scripts/test_escnet_pipeline.py --stage sam` | Real-data test | COCO-Stuff → CLIP → C_v&l → PPG → prompt encoder → SAM block, for all 4 blocks |
 | `jobs/test_sam_block.pbs` | PBS job | Runs both tests above |
-| `configs/escnet.yaml` (changed) | `sam_block:` section | See Section 2 |
+| `configs/escnet.yaml` (changed) | `sam_block:` section; `esc.class_chunk_size`, `esc.checkpoint_chunks` | See Section 2 |
+| `requirements.txt` (changed) | CLIP line is now `git+https://github.com/openai/CLIP.git` | The old `OpenAI CLIP` line is not valid for pip |
 
 ### How it works
 
-For every image b and class n (all B·Nc pairs batched together):
+For every image b and class n (B·Nc pairs, batched in chunks of
+`class_chunk_size` classes, see "Memory" below):
 
 1. **Project CLIP to SAM width.** F_v has C = 512 (ViT-B/16) or 768
    (ViT-L/14) channels, but the pretrained SAM block works in 256.
@@ -86,6 +87,47 @@ For every image b and class n (all B·Nc pairs batched together):
 - **Pretrained or random.** `sam_block.pretrained: false` (or
   `--sam-rand-init`) builds the "rand init" ablation of Table 2 (b).
 
+### Memory: class chunking and gradient checkpointing
+
+The two-way block runs on B·Nc copies of the feature map. That is
+171 copies per image in training and 847 or 459 at test time
+(A-847, PC-459), too many for one attention call. Two options reduce
+memory. **Neither changes the output**; `test_sam_block.py` checks
+this.
+
+- **`class_chunk_size`** (config: `null`; e.g. 16 when memory is
+  short): with 16, the block processes 16 classes at a time. The class mean of Eq. (2) is a **running sum**
+  over the chunks, divided by Nc at the end. It is not a mean of the
+  chunk means: with 171 classes the last chunk has only 11 classes,
+  and averaging chunk means would give those 11 classes too much
+  weight. `null` processes all classes in one call.
+- **`checkpoint_chunks`** (config: `true`; ViT-B/16 batch 4 runs out
+  of memory on a 40 GB A100 without it): in training,
+  each chunk is recomputed during the backward pass instead of keeping
+  its activations. This costs extra compute for less memory. It is
+  off automatically in eval mode and under `torch.no_grad()`, and
+  when `return_per_class=True`.
+
+`return_per_class=True` still returns all per-class maps
+`[B, Nc, 256, H, W]`. It holds every class at once, so use it for
+inspection or visualization, not in training.
+
+### Input checks
+
+Before running, `SAMBlock._validate` checks that its four inputs fit
+together, and raises a `ValueError` with a readable message if not:
+
+- **Shapes:** F_v is `[B, C, H, W]` with the block's C. P_sparse is
+  `[B, Nc, T, 256]`, P_dense is `[B, Nc, 256, H, W]` and `dense_pe` is
+  `[1, 256, H, W]`, with the same B, Nc and H×W everywhere.
+- **Dtype:** all inputs are floating point.
+- **Device:** all inputs are on F_v's device.
+
+Without these checks, a mismatch between PPG, the prompt encoder and
+the SAM block would only fail deep inside SAM's attention, with a
+cryptic reshape error. The prompts are also cast to F_v's dtype, so
+the block works under mixed precision (autocast).
+
 ### Shapes (ViT-B/16 @ 336, B = 2, Nc = 171)
 
 ```
@@ -121,13 +163,15 @@ The **Source** column says where each value comes from:
 | SAM layer for ESC block i | `i mod 2` (0, 1, 0, 1) | not in paper | SAM has 2 pretrained blocks, the paper needs 4 | Keep. The alternative is (0, 0, 1, 1). |
 | `proj_in` (C → 256) | 1×1 conv | not in paper | CLIP width ≠ SAM width | — |
 | Eq. (2) fusion | 1×1 conv 256 → C on the class mean | paper Eq. (2), adapted | Tied weights make it valid for any Nc (see Section 1) | — |
+| `esc.class_chunk_size` | **null** (all classes at once) | not in paper | Memory only; bounds how many classes go through one call. Shared with the VLF blocks and the decoder. | null for speed. Set e.g. 16 if you run out of memory (A-847 / PC-459 eval, ViT-L/14 training). |
+| `esc.checkpoint_chunks` | **true** | not in paper | Memory only; recompute chunks in the backward pass (training only). Shared with the VLF blocks and the decoder. | true. Without it, ViT-B/16 batch 4 runs out of memory on a 40 GB A100. |
 | `sam.model_type` / `sam.checkpoint` | vit_b, `sam_vit_b_01ec64.pth` | not in paper | The decoder architecture is identical for vit_b, l and h; vit_b is the smallest download | vit_b. Try vit_l or vit_h only to compare decoder weights. |
 | lr for SAM two-way blocks + prompt encoder | **2e-6** | paper, Sec. 4.3 | "CLIP encoder and SAM blocks … 2×10⁻⁶" | 2e-6 |
 | lr for `proj_in`, fusion conv | **2e-4** | paper, Sec. 4.3 | "the rest of the model … 2×10⁻⁴" | 2e-4 |
 | Optimizer | **AdamW** | paper, Sec. 4.3 | — | AdamW |
 
 The PPG and prompt-encoder settings (`ppg.*`, `sam.mask_logit_eps`)
-are documented in `README_PPG.md`.
+are documented in `01_README_PPG.md`.
 
 ---
 
@@ -138,11 +182,18 @@ only syntax-checked; it was never executed.
 
 ### 3.1 Prerequisites
 
-1. **Get the code onto the server.** The branch `anan-ppg` is local
-   only, so push it or copy the files over (see `README_PPG.md` §3.1).
+1. **Get the code onto the server.** Push your branch, then on the
+   server run `git fetch` and check it out (or `git pull` if it is
+   already checked out).
 2. **Check the environment.** You need the existing environment plus
-   `segment_anything` and `checkpoints/sam_vit_b_01ec64.pth` (setup in
-   `README_PPG.md` §3.2).
+   `segment_anything` and the SAM ViT-B checkpoint. With the
+   environment activated (commands below):
+
+   ```bash
+   pip install -r requirements.txt
+   mkdir -p checkpoints
+   wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
+   ```
 3. **Run the earlier tests first.** These should already pass:
    - the CLIP tests from `README.md`
    - `scripts/test_ppg.py`
@@ -167,8 +218,8 @@ You can run the whole stage with one job:
 qsub jobs/test_sam_block.pbs
 ```
 
-The log goes to `logs/test_sam_block.log`. Or run the two steps
-interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset or CLIP, and runs
 on GPU or CPU:
@@ -198,6 +249,12 @@ For ViT-L/14 (the config default), drop `--model` and use
   [ok] Eq. (2): Conv(mean_n F^n) == mean_n Conv(F^n) (tied weights)
   [ok] output independent of class order
   [ok] works with Nc = 1 / 2 / 4
+  [ok] class_chunk_size = 1 / 3 / None: same F'_v and per-class maps
+  [ok] checkpoint_chunks: same gradients as without checkpointing
+  [ok] rejects sparse prompts with wrong batch size
+  [ok] rejects dense prompts with wrong class count
+  [ok] rejects dense_pe on the wrong grid
+  [ok] rejects integer F_v
   [ok] different prompts -> different per-class refined features
   [ok] gradients reach proj_in, SAM two-way block and fusion conv
   [ok] ViT-L/14 sizes: F'_v (1, 768, 24, 24)
@@ -226,5 +283,5 @@ following:
 - **Whether pretrained SAM really helps.** That only shows after
   training: Table 2 (b) vs. (c). Rerun with `--sam-rand-init` to
   confirm the pipeline also works for that ablation.
-- **The VLF, decoder and training.** See `README_VLF.md` and
-  `README_MASK.md`.
+- **The VLF, decoder and training.** See `03_README_VLF.md` and
+  `04_README_MASK.md`.

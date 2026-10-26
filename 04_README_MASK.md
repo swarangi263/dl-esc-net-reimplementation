@@ -1,7 +1,5 @@
 # ESC-Net: Mask Prediction Decoder (paper Section 3.6) + Full Model
 
-Branch: `anan-ppg`
-
 The decoder turns the last ESC block's refined correlation C′_v&l
 `[B, Nc, C, H, W]` into one mask logit map per class. The paper
 describes it as "simple upsampling layers of a U-Net architecture,
@@ -128,18 +126,19 @@ implementation choice.
 | `decoder.decoder_dims` | **[128, 64, 32]** | not in paper | Stem width, then one width per stage; small because decoding runs B·Nc times | [128, 64, 32]. Lower to [64, 32, 16] if out of memory. |
 | `decoder.skip_dims` | **[32, 16]** | not in paper | 1×1 projection width of each CLIP skip | [32, 16] |
 | `decoder.skip_layers` | **null** = auto (2/3, 1/3 depth): ViT-B (8, 4), ViT-L (16, 8) | not in paper | Spread over CLIP's depth; deeper layer to the coarser stage | auto |
+| `esc.class_chunk_size` / `esc.checkpoint_chunks` | **null** / **true** | not in paper | Memory only, same output: with e.g. 16 / true, the decoder runs 16 classes per call and recomputes them in the backward pass. Exact because each class is decoded independently. Shared with the SAM and VLF blocks. | null / true (training without checkpointing runs out of memory). Set the chunk size to 16 if A-847 / PC-459 or ViT-L/14 run out of memory. |
 | Upsampling stages | 2 (×4 total) | not in paper | Implied by the 2 skip layers | — |
 | Normalisation / activation | GroupNorm (16 ch/group) / ReLU | not in paper | Batch-independent (each class is decoded separately) | — |
 | Training loss | not part of the model; CE in the smoke test only | not in paper | The paper doesn't state its loss | Decide when implementing training |
 
-The values for the earlier stages are in `README_PPG.md`,
-`README_SAM.md` and `README_VLF.md`.
+The values for the earlier stages are in `01_README_PPG.md`,
+`02_README_SAM.md` and `03_README_VLF.md`.
 
 ---
 
 ## 3. How to run the full model (up to the mask decoder) and verify it
 
-Prerequisites are the same as `README_SAM.md` §3.1. Also, the SAM-block
+Prerequisites are the same as `02_README_SAM.md` §3.1. Also, the SAM-block
 and VLF tests (`jobs/test_sam_block.pbs`, `jobs/test_vlf.pbs`) should
 pass first.
 
@@ -151,8 +150,8 @@ You can run the whole stage with one job:
 qsub jobs/test_mask_decoder.pbs
 ```
 
-The log goes to `logs/test_mask_decoder.log`. The job asks for 64 GB of
-host RAM and 1 GPU. Or run the two steps interactively.
+The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
+The job asks for 64 GB of host RAM and 1 GPU. Or run the two steps interactively.
 
 Step 1, the synthetic unit test. It needs no dataset, CLIP or SAM, and
 runs on GPU or CPU:
@@ -181,6 +180,8 @@ config default). It needs more GPU memory, so keep `--batch-size 1`.
   [ok] ViT-L/14: logits (1, 2, 96, 96)
   [ok] changing class 0 changes only class 0's logits
   [ok] permuting classes permutes the logits
+  [ok] class_chunk_size = 2: same logits
+  [ok] checkpoint_chunks: same gradients as without checkpointing
   [ok] skip 0 (CLIP layer 8) affects the output
   [ok] gradient reaches ... (6 lines)
 ```
@@ -191,7 +192,7 @@ config default). It needs more GPU memory, so keep `--batch-size 1`.
   for each SAM block.
 - **Parameter report.** ViT-B/16 gives roughly 185 M total. ViT-L/14
   gives roughly 500 M, against the paper's 451.3 M; the difference is
-  mostly VLF width (see `README_VLF.md`, "Parameter count vs. the
+  mostly VLF width (see `03_README_VLF.md`, "Parameter count vs. the
   paper"). The lr 2e-6 and 2e-4 groups should both be non-empty.
 - **Shapes:** `logits (decoder) (1, 171, 84, 84)` and
   `predict() (1, 336, 336)`.

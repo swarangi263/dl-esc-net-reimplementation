@@ -1,0 +1,32 @@
+#!/bin/bash
+#PBS -N prepare_eval
+#PBS -q normal
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -l walltime=02:00:00
+#PBS -j oe
+#PBS -o logs/
+#PBS -k oed
+
+# Converts the downloaded zero-shot benchmarks in data/eval (README
+# Section 8). DATASET is a150, a847, pc, voc or all (default), e.g.:
+#   qsub -v DATASET=voc jobs/prepare_eval_data.pbs
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+DATASET=${DATASET:-all}
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+
+python -u scripts/prepare_eval_data.py \
+    --data-root data/eval \
+    --dataset "$DATASET"
+
+echo "Finished: $(date)"

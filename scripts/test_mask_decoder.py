@@ -12,6 +12,8 @@ Checks:
     - classes are decoded independently: changing one class's input
       changes only that class's logits
     - permuting classes permutes the logits
+    - class chunking and gradient checkpointing do not change the
+      logits or the gradients
     - the CLIP skip connections are actually used
     - gradients reach stem, skip projections, stages and head
 """
@@ -120,6 +122,40 @@ def main():
         torch.allclose(logits_perm, logits[:, perm], atol=1e-5),
         "permuting classes permutes the logits",
     )
+
+    # ------------------------------------------------------------
+    # Class chunking / checkpointing (memory only, same result)
+    # ------------------------------------------------------------
+
+    # 2 does not divide Nc = 5: chunks of 2 + 2 + 1 classes.
+    decoder.class_chunk_size = 2
+
+    with torch.no_grad():
+        logits_chunked = decoder(embedding, skips)
+
+    check(
+        torch.allclose(logits_chunked, logits, atol=1e-5),
+        "class_chunk_size = 2: same logits",
+    )
+
+    grads = []
+
+    for use_checkpoint in (False, True):
+
+        decoder.checkpoint_chunks = use_checkpoint
+        decoder.zero_grad()
+
+        decoder(embedding, skips).pow(2).mean().backward()
+
+        grads.append(decoder.skip_projs[0].weight.grad.clone())
+
+    check(
+        torch.allclose(grads[0], grads[1], atol=1e-6),
+        "checkpoint_chunks: same gradients as without checkpointing",
+    )
+
+    decoder.class_chunk_size = 16
+    decoder.checkpoint_chunks = False
 
     # ------------------------------------------------------------
     # Skips are used

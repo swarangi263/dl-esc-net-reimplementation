@@ -28,17 +28,22 @@ Layout (default), every class decoded independently (batched):
 
 Each 3x3 conv is followed by GroupNorm and ReLU.
 
-Implementation choices not fixed by the paper (see README_MASK.md):
+Implementation choices not fixed by the paper (see 04_README_MASK.md):
 number of upsampling stages (2), channel widths, which CLIP layers are
 used as skips (1/3 and 2/3 of the depth: layers 4 and 8 of ViT-B/16,
 8 and 16 of ViT-L/14), 1x1 conv projection of the skips, GroupNorm.
+Classes are decoded in chunks (class_chunk_size), optionally with
+gradient checkpointing, to bound memory for large Nc; the output is
+unchanged (models/chunking.py).
 """
 
-from typing import Sequence
+from typing import Optional, Sequence
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+from models.chunking import run_class_chunks
 
 
 DEFAULT_DECODER_DIMS = (128, 64, 32)
@@ -98,6 +103,13 @@ class MaskDecoder(nn.Module):
 
     skip_dims : sequence[int]
         Width each skip is projected to before concatenation.
+
+    class_chunk_size : int, optional
+        Classes per call (memory only, same output). None = all.
+
+    checkpoint_chunks : bool
+        Recompute each class chunk in the backward pass instead of
+        storing its activations. Only active in training mode.
     """
 
     def __init__(
@@ -106,8 +118,13 @@ class MaskDecoder(nn.Module):
         skip_in_dims: Sequence[int],
         decoder_dims: Sequence[int] = DEFAULT_DECODER_DIMS,
         skip_dims: Sequence[int] = DEFAULT_SKIP_DIMS,
+        class_chunk_size: Optional[int] = 16,
+        checkpoint_chunks: bool = False,
     ):
         super().__init__()
+
+        self.class_chunk_size = class_chunk_size
+        self.checkpoint_chunks = checkpoint_chunks
 
         if len(decoder_dims) != len(skip_in_dims) + 1:
             raise ValueError(
@@ -168,6 +185,36 @@ class MaskDecoder(nn.Module):
                 f"Expected {self.num_stages} skip maps, got {len(skips)}."
             )
 
+        # Project once per image, then share across all class chunks.
+        projected = [
+            skip_proj(skip)
+            for skip, skip_proj in zip(skips, self.skip_projs)
+        ]
+
+        # Classes are decoded independently (GroupNorm is per sample),
+        # so the chunked result equals the unchunked one.
+        return run_class_chunks(
+            self._decode,
+            correlation_embedding,
+            projected,
+            chunk_size=self.class_chunk_size,
+            use_checkpoint=self.checkpoint_chunks and self.training,
+        )
+
+    def _decode(
+        self,
+        correlation_embedding: torch.Tensor,
+        projected_skips: Sequence[torch.Tensor],
+    ) -> torch.Tensor:
+        """
+        Decode one chunk of classes.
+
+        correlation_embedding [B, n, C, H, W]
+        projected_skips       [B, skip_dim_i, H, W] each
+
+        returns               [B, n, H * 2^S, W * 2^S]
+        """
+
         batch_size, num_classes, channels, height, width = (
             correlation_embedding.shape
         )
@@ -178,11 +225,7 @@ class MaskDecoder(nn.Module):
             )
         )
 
-        for skip, skip_proj, stage in zip(
-            skips,
-            self.skip_projs,
-            self.stages,
-        ):
+        for skip, stage in zip(projected_skips, self.stages):
 
             x = F.interpolate(
                 x,
@@ -191,9 +234,8 @@ class MaskDecoder(nn.Module):
                 align_corners=False,
             )
 
-            # Project once per image, then share across the Nc classes.
             s = F.interpolate(
-                skip_proj(skip),
+                skip,
                 size=x.shape[-2:],
                 mode="bilinear",
                 align_corners=False,
