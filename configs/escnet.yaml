@@ -122,7 +122,7 @@ esc:
   # Classes per call in the SAM blocks, VLF blocks and decoder;
   # null = all classes at once (fastest). Set e.g. 16 if memory
   # runs out (A-847 / PC-459 eval, ViT-L/14 training).
-  class_chunk_size: null
+  class_chunk_size: 16
 
   # Recompute each class chunk in the backward pass instead of
   # storing its activations (training only). Saves memory, costs
