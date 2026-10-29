@@ -231,12 +231,12 @@ Keep the zip files until the counts and the empty-file check pass.
 ## 5. Evaluation Data: Zero-Shot Benchmarks
 
 The paper trains on COCO-Stuff only and reports mIoU on six unseen
-benchmarks (Table 1). Labels and class names follow CAT-Seg, which ESC-Net
-builds on, so the numbers are comparable.
+benchmarks (Table 1). We use five of them; A-847 (ADE20K-Full) is left out.
+Labels and class names follow CAT-Seg, which ESC-Net builds on, so the
+numbers are comparable.
 
 | `BENCHMARK` | Dataset | Classes | Val images | Download |
 |---|---|---|---|---|
-| `a847` | ADE20K-Full | 847 | 2,000 | registration required |
 | `pc459` | PASCAL-Context | 459 | 5,104 | VOC 2010 + context labels |
 | `a150` | ADE20K | 150 | 2,000 | direct |
 | `pc59` | PASCAL-Context | 59 | 5,104 | VOC 2010 + context labels |
@@ -270,11 +270,6 @@ tail -f voc2012.log     # Ctrl+C stops watching, not the download
 If `host.robots.ox.ac.uk` is down, the same VOC 2012 file is at
 `http://pjreddie.com/media/files/VOCtrainval_11-May-2012.tar`.
 
-**A-847 (ADE20K-Full):**
-- Register at https://groups.csail.mit.edu/vision/datasets/ADE20K/request_data/.
-- Download `ADE20K_2021_17_01.zip` into `data/eval/downloads`.
-- Until then, `BENCHMARK=all` skips A-847.
-
 ### 5.2 Extract
 
 ```bash
@@ -286,9 +281,6 @@ tar xf downloads/VOCtrainval_11-May-2012.tar &&
 tar xf downloads/VOCtrainval_03-May-2010.tar &&
 tar xzf downloads/trainval.tar.gz -C VOCdevkit/VOC2010 &&
 echo done' > extract.log 2>&1 &
-
-# once you have it:
-nohup unzip -q downloads/ADE20K_2021_17_01.zip > extract_847.log 2>&1 &
 ```
 
 Both VOC tars extract into the same `VOCdevkit/`. The context labels
@@ -300,7 +292,7 @@ After extracting, delete `downloads/` to free space (the home quota is
 
 ```bash
 cd $HOME/scratch/dl-esc-net-reimplementation
-qsub jobs/prepare_eval_data.pbs           # all datasets; or -v DATASET=voc / a150 / pc / a847
+qsub jobs/prepare_eval_data.pbs           # all datasets; or -v DATASET=voc / a150 / pc
 ```
 
 `scripts/prepare_eval_data.py` follows CAT-Seg's `datasets/prepare_*.py`
@@ -309,8 +301,6 @@ and writes:
 ```text
 data/eval/
 ├── ADEChallengeData2016/annotations_detectron2/validation/*.png    a150: label - 1, 0 -> 255 ignore
-├── ADE20K_2021_17_01/images_detectron2/validation/*.jpg           a847: shorter side resized to 512
-├── ADE20K_2021_17_01/annotations_detectron2/validation/*.tif       a847: 16-bit, 65535 ignore
 └── VOCdevkit/
     ├── VOC2010/annotations_detectron2/pc459_val/*.tif              pc459: 16-bit, label - 1
     ├── VOC2010/annotations_detectron2/pc59_val/*.png               pc59: 59 classes, rest -> 255
@@ -350,7 +340,7 @@ and the mIoU. The checkpoint stores the config it was trained with, so
 | Variable | Default | Meaning |
 |---|---|---|
 | `CHECKPOINT` | `runs/test_vitb16/best.pth` | checkpoint from `train.py` |
-| `BENCHMARK` | `coco` | `coco` (COCO-Stuff val, 171 training classes), `a847`, `pc459`, `a150`, `pc59`, `pas20`, `pas20b`, or `all` (the six zero-shot benchmarks) |
+| `BENCHMARK` | `coco` | `coco` (COCO-Stuff val, 171 training classes), `pc459`, `a150`, `pc59`, `pas20`, `pas20b`, or `all` (the zero-shot benchmarks) |
 | `MAX_IMAGES` | all | first N images of each benchmark |
 | `SLIDING` | off | `SLIDING=1`: CAT-Seg's sliding-window inference (Section 6.3) |
 | `CHUNK` | config | overrides `esc.class_chunk_size`, e.g. `CHUNK=16` |
@@ -396,7 +386,7 @@ qsub -v CHECKPOINT=$CKPT,BENCHMARK=pas20,MAX_IMAGES=100,FP32=1 jobs/evaluate.pbs
 qsub -v CHECKPOINT=$CKPT,BENCHMARK=coco,FP32=1 jobs/evaluate.pbs
 
 # zero-shot benchmarks, single pass, one job per benchmark
-for B in a150 pc59 pas20 pas20b pc459 a847; do
+for B in a150 pc59 pas20 pas20b pc459; do
   qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16 jobs/evaluate.pbs
 done
 
@@ -408,18 +398,18 @@ qsub -l walltime=48:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=pc459,FP32=1,CHUNK=16,SL
 ```
 
 Each log ends with one mIoU per benchmark (`Summary (mIoU)`). Benchmarks
-whose data is missing (e.g. A-847 before registration) are skipped.
+whose data is missing are skipped.
 
 ### 6.5 Time and memory
 
 Measured for ViT-L/14 on one A100 40 GB, FP32, `CHUNK=16`:
 
-| Mode | Five benchmarks (no A-847) | A-150 alone |
+| Mode | Five benchmarks | A-150 alone |
 |---|---|---|
 | Single pass | about 5.5 h | about 50 min |
 | Sliding window | about 27 h | about 2.6 h (4.7 s per image) |
 
 - `jobs/evaluate.pbs` requests 6 h by default. That covers single pass
   per benchmark; sliding window needs `-l walltime=...` as above.
-- A-847 and PC-459 prompt 847 and 459 classes. If they run out of memory,
-  use a smaller `CHUNK` (slower, same results).
+- PC-459 prompts 459 classes. If it runs out of memory, use a smaller
+  `CHUNK` (slower, same results).

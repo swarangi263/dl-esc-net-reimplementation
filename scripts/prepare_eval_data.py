@@ -71,6 +71,9 @@ def prepare_a150(root):
 def prepare_a847(root):
 
     base = root / "ADE20K_2021_17_01"
+    if not base.exists():
+        print(f"{base} not found, skipped")
+        return
 
     with open(base / "index_ade20k.pkl", "rb") as f:
         index = pickle.load(f)
