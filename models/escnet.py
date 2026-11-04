@@ -108,6 +108,7 @@ class ESCNet(nn.Module):
         image_size: int = 336,
         device: str = "cuda",
         fine_tune_attention: bool = True,
+        clip_fine_tune_policy: str = "all_attn",
         sam_checkpoint: Optional[str] = None,
         sam_pretrained: bool = True,
         class_chunk_size: Optional[int] = 16,
@@ -151,6 +152,7 @@ class ESCNet(nn.Module):
             model_name=clip_model,
             device=device,
             fine_tune_attention=fine_tune_attention,
+            fine_tune_policy=clip_fine_tune_policy,
         )
 
         # OpenAI CLIP loads fp16 weights on CUDA. Keep everything in
@@ -295,6 +297,7 @@ class ESCNet(nn.Module):
             fine_tune_attention=config["clip"].get(
                 "fine_tune_attention", True,
             ),
+            clip_fine_tune_policy=config["clip"].get("fine_tune_policy","all_attn",),
             sam_checkpoint=sam.get("checkpoint"),
             sam_pretrained=sam_block.get("pretrained", True),
             num_blocks=config["esc"]["num_blocks"],

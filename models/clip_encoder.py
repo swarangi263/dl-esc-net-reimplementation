@@ -83,6 +83,7 @@ class ESCNetCLIPEncoder(nn.Module):
         device: str = "cpu",
         prompt_template: str = DEFAULT_PROMPT_TEMPLATE,
         fine_tune_attention: bool = False,
+        fine_tune_policy: str = "all_attn",
     ):
         super().__init__()
 
@@ -110,7 +111,7 @@ class ESCNetCLIPEncoder(nn.Module):
         # -------------------------------------------------------------
 
         if fine_tune_attention:
-            self.enable_attention_finetuning()
+            self.enable_attention_finetuning(policy=fine_tune_policy)
 
     # -----------------------------------------------------------------
     # Prompt construction
@@ -826,38 +827,138 @@ class ESCNetCLIPEncoder(nn.Module):
         for parameter in self.model.parameters():
             parameter.requires_grad = False
 
-    def enable_attention_finetuning(self):
+    def enable_attention_finetuning(self,policy: str = "all_attn",):
         """
-        Freeze CLIP except attention-related parameters.
+        Configure CLIP fine-tuning.
 
-        ESC-Net reports following CAT-Seg and fine-tuning the
-        attention layers of CLIP's image and text encoders.
+        Policies
+        --------
+        all_attn:
+            Original ESC-Net reimplementation behaviour.
+            Unfreezes all parameters belonging to CLIP attention modules.
 
-        We identify OpenAI CLIP attention parameters through their
-        parameter names.
+        catseg_qv_pos:
+            CAT-Seg-like behaviour adapted to OpenAI CLIP:
+            - train Q and V portions of packed QKV attention parameters
+            - freeze K portion
+            - train visual/text positional embeddings
+            - keep attention output projection frozen
 
-        After constructing the full model, the optimizer should place
-        these parameters in the CLIP low-learning-rate parameter group.
+        Notes
+        -----
+        OpenAI CLIP uses torch.nn.MultiheadAttention, where Q/K/V
+        parameters are packed into attn.in_proj_weight and
+        attn.in_proj_bias. Therefore CAT-Seg's separate q_proj/v_proj
+        parameter policy must be emulated with gradient masks.
         """
 
         self.freeze_all()
 
+        if policy == "all_attn":
+
+            trainable_names = []
+
+            for name, parameter in self.model.named_parameters():
+                if ".attn." in name:
+                    parameter.requires_grad = True
+                    trainable_names.append(name)
+
+            if len(trainable_names) == 0:
+                raise RuntimeError(
+                    "No CLIP attention parameters were found."
+                )
+
+            return
+
+        if policy != "catseg_qv_pos":
+            raise ValueError(
+                f"Unknown CLIP fine-tuning policy: {policy}"
+            )
+
         trainable_names = []
+
+        # ---------------------------------------------------------
+        # Positional embeddings
+        # ---------------------------------------------------------
 
         for name, parameter in self.model.named_parameters():
 
-            if ".attn." in name:
+            if "positional_embedding" in name:
                 parameter.requires_grad = True
-                trainable_names.append(
-                    name
+                trainable_names.append(name)
+
+        # ---------------------------------------------------------
+        # OpenAI CLIP MultiheadAttention:
+        #
+        # in_proj_weight =
+        #     [ Q ]
+        #     [ K ]
+        #     [ V ]
+        #
+        # shape = [3 * D, D]
+        #
+        # We let the packed parameter participate in optimization,
+        # but zero the K gradients.
+        # ---------------------------------------------------------
+
+        for module_name, module in self.model.named_modules():
+
+            if not isinstance(module, nn.MultiheadAttention):
+                continue
+
+            # Packed Q/K/V weights
+            if module.in_proj_weight is not None:
+
+                module.in_proj_weight.requires_grad = True
+
+                dim = module.embed_dim
+
+                mask = torch.ones_like(
+                    module.in_proj_weight
                 )
+
+                # Freeze K gradient (middle third).
+                mask[dim:2 * dim] = 0
+
+                module.in_proj_weight.register_hook(
+                    lambda grad, mask=mask: grad * mask
+                )
+
+                trainable_names.append(
+                    f"{module_name}.in_proj_weight [Q,V only]"
+                )
+
+            # Packed Q/K/V bias
+            if module.in_proj_bias is not None:
+
+                module.in_proj_bias.requires_grad = True
+
+                dim = module.embed_dim
+
+                bias_mask = torch.ones_like(
+                    module.in_proj_bias
+                )
+
+                # Freeze K bias gradient.
+                bias_mask[dim:2 * dim] = 0
+
+                module.in_proj_bias.register_hook(
+                    lambda grad, mask=bias_mask:
+                        grad * mask
+                )
+
+                trainable_names.append(
+                    f"{module_name}.in_proj_bias [Q,V only]"
+                )
+
+            # Important:
+            # module.out_proj remains frozen.
 
         if len(trainable_names) == 0:
             raise RuntimeError(
-                "No CLIP attention parameters were found. "
-                "Check the OpenAI CLIP parameter naming scheme."
+                "No parameters were enabled for CAT-Seg-style "
+                "CLIP fine-tuning."
             )
-
     # -----------------------------------------------------------------
     # Parameter reporting
     # -----------------------------------------------------------------
