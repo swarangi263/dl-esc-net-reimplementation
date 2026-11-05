@@ -29,6 +29,14 @@ data:
 
   image_size: 336
 
+  # [not in paper, CAT-Seg] training augmentation: shortest edge to
+  # crop_size, random crop_size crop, SSD color augmentation,
+  # horizontal flip; the image is then resized to image_size and the
+  # mask kept at crop_size. Training only.
+  # false = resize image and mask to image_size, no augmentation.
+  augment: false
+  crop_size: 384
+
 
 # ============================================================
 # CLIP
@@ -48,6 +56,18 @@ clip:
   # attention layers while keeping the remaining
   # CLIP parameters frozen.
   fine_tune_attention: true
+
+  # [paper Sec. 4.3, "the approach of CAT-Seg"] which attention
+  # parameters are trained. "catseg_qv" = Q and V projection weights
+  # only (CAT-Seg CLIP_FINETUNE "attention"). "all_attn" = every
+  # attention parameter (all runs so far except ablations B and C).
+  fine_tune_policy: "catseg_qv"
+
+  # [not in paper, CAT-Seg dense CLIP] run the last vision block on the
+  # value path only (no attention, CLS token as residual), which gives
+  # spatially meaningful patch features.
+  # false = the standard last block.
+  dense_last_layer: true
 
   # Normalize F_v and F_l before dot product so
   # correlation is cosine similarity (Eq. 1).

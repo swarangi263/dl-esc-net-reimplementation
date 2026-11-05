@@ -41,6 +41,30 @@ import math
 DEFAULT_PROMPT_TEMPLATE = "A photo of a {}"
 
 
+def _value_path_block(block, x: torch.Tensor) -> torch.Tensor:
+    """
+    Last ViT block without attention [not in paper, CAT-Seg dense
+    CLIP, third_party/model_vpt.py forward_dense]: each token takes its
+    own value (V rows of in_proj, then out_proj), the CLS token is the
+    residual, then the MLP as usual.
+
+    x : [L, B, width]
+    """
+
+    attn = block.attn
+    width = x.shape[-1]
+
+    v = F.linear(
+        block.ln_1(x),
+        attn.in_proj_weight[2 * width:],
+        attn.in_proj_bias[2 * width:],
+    )
+
+    v = attn.out_proj(v) + x[:1]
+
+    return v + block.mlp(block.ln_2(v))
+
+
 class ESCNetCLIPEncoder(nn.Module):
     """
     OpenAI CLIP encoder wrapper for ESC-Net.
@@ -68,6 +92,10 @@ class ESCNetCLIPEncoder(nn.Module):
         ESC-Net reports fine-tuning the attention layers of CLIP's
         image and text encoders.
 
+    dense_last_layer : bool
+        Run the last vision block on the value path only (CAT-Seg dense
+        CLIP, see _value_path_block). False = the standard block.
+
     Notes
     -----
     This module currently implements the language branch only.
@@ -84,12 +112,14 @@ class ESCNetCLIPEncoder(nn.Module):
         prompt_template: str = DEFAULT_PROMPT_TEMPLATE,
         fine_tune_attention: bool = False,
         fine_tune_policy: str = "all_attn",
+        dense_last_layer: bool = False,
     ):
         super().__init__()
 
         self.model_name = model_name
         self.device_name = str(device)
         self.prompt_template = prompt_template
+        self.dense_last_layer = dense_last_layer
 
         # -------------------------------------------------------------
         # Load OpenAI CLIP
@@ -594,7 +624,10 @@ class ESCNetCLIPEncoder(nn.Module):
 
         for layer_idx, block in enumerate(resblocks, start=1):
 
-            x = block(x)
+            if self.dense_last_layer and layer_idx == len(resblocks):
+                x = _value_path_block(block, x)
+            else:
+                x = block(x)
 
             if layer_idx in intermediate_layers:
                 captured[layer_idx] = x.permute(1, 0, 2).float()
@@ -837,19 +870,18 @@ class ESCNetCLIPEncoder(nn.Module):
             Original ESC-Net reimplementation behaviour.
             Unfreezes all parameters belonging to CLIP attention modules.
 
-        catseg_qv_pos:
-            CAT-Seg-like behaviour adapted to OpenAI CLIP:
-            - train Q and V portions of packed QKV attention parameters
-            - freeze K portion
-            - train visual/text positional embeddings
-            - keep attention output projection frozen
+        catseg_qv:
+            CAT-Seg CLIP_FINETUNE "attention" (cat_seg_model.py): train
+            only the Q and V projection weights of every attention
+            layer in the image and text encoders. K, the attention
+            biases, out_proj and the positional embeddings stay frozen.
 
         Notes
         -----
         OpenAI CLIP uses torch.nn.MultiheadAttention, where Q/K/V
-        parameters are packed into attn.in_proj_weight and
-        attn.in_proj_bias. Therefore CAT-Seg's separate q_proj/v_proj
-        parameter policy must be emulated with gradient masks.
+        weights are packed into attn.in_proj_weight. CAT-Seg's separate
+        q_proj / v_proj weights are emulated by masking the K rows of
+        the gradient.
         """
 
         self.freeze_all()
@@ -870,89 +902,30 @@ class ESCNetCLIPEncoder(nn.Module):
 
             return
 
-        if policy != "catseg_qv_pos":
+        if policy != "catseg_qv":
             raise ValueError(
                 f"Unknown CLIP fine-tuning policy: {policy}"
             )
 
         trainable_names = []
 
-        # ---------------------------------------------------------
-        # Positional embeddings
-        # ---------------------------------------------------------
-
-        for name, parameter in self.model.named_parameters():
-
-            if "positional_embedding" in name:
-                parameter.requires_grad = True
-                trainable_names.append(name)
-
-        # ---------------------------------------------------------
-        # OpenAI CLIP MultiheadAttention:
-        #
-        # in_proj_weight =
-        #     [ Q ]
-        #     [ K ]
-        #     [ V ]
-        #
-        # shape = [3 * D, D]
-        #
-        # We let the packed parameter participate in optimization,
-        # but zero the K gradients.
-        # ---------------------------------------------------------
-
+        # in_proj_weight = [Q; K; V], shape [3 * D, D]. The K rows get
+        # a zero gradient, so Adam never moves them.
         for module_name, module in self.model.named_modules():
 
             if not isinstance(module, nn.MultiheadAttention):
                 continue
 
-            # Packed Q/K/V weights
-            if module.in_proj_weight is not None:
+            weight = module.in_proj_weight
+            dim = module.embed_dim
 
-                module.in_proj_weight.requires_grad = True
+            mask = torch.ones_like(weight)
+            mask[dim:2 * dim] = 0
 
-                dim = module.embed_dim
+            weight.requires_grad = True
+            weight.register_hook(lambda grad, mask=mask: grad * mask)
 
-                mask = torch.ones_like(
-                    module.in_proj_weight
-                )
-
-                # Freeze K gradient (middle third).
-                mask[dim:2 * dim] = 0
-
-                module.in_proj_weight.register_hook(
-                    lambda grad, mask=mask: grad * mask
-                )
-
-                trainable_names.append(
-                    f"{module_name}.in_proj_weight [Q,V only]"
-                )
-
-            # Packed Q/K/V bias
-            if module.in_proj_bias is not None:
-
-                module.in_proj_bias.requires_grad = True
-
-                dim = module.embed_dim
-
-                bias_mask = torch.ones_like(
-                    module.in_proj_bias
-                )
-
-                # Freeze K bias gradient.
-                bias_mask[dim:2 * dim] = 0
-
-                module.in_proj_bias.register_hook(
-                    lambda grad, mask=bias_mask:
-                        grad * mask
-                )
-
-                trainable_names.append(
-                    f"{module_name}.in_proj_bias [Q,V only]"
-                )
-
-            # Important:
-            # module.out_proj remains frozen.
+            trainable_names.append(f"{module_name}.in_proj_weight [Q, V]")
 
         if len(trainable_names) == 0:
             raise RuntimeError(

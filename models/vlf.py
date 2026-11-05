@@ -23,8 +23,8 @@ F'_v (image guidance) and the CLIP text feature F_l (text guidance).
 
     output: C'_v&l                                  [Nc, C, H, W]
 
-Both blocks follow Figure 4: MHA -> Norm -> FFN -> Norm (post-norm,
-with residual connections).
+Both blocks follow Figure 4: Norm -> MHA -> Norm -> FFN (pre-norm,
+with residual connections, as in Swin).
 
 Implementation choices not fixed by the paper (see 03_README_VLF.md):
 
@@ -338,7 +338,7 @@ class FeedForward(nn.Module):
 
 class VisionAttentionBlock(nn.Module):
     """
-    Figure 4 (a): concat -> window MHA -> Norm -> FFN -> Norm.
+    Figure 4 (a): concat -> Norm -> window MHA -> Norm -> FFN.
 
     Input  [B, H, W, in_dim]
     Output [B, H, W, dim]
@@ -432,8 +432,8 @@ class VisionAttentionBlock(nn.Module):
 
         x = self.input_proj(x)
 
-        x = self.norm1(x + self.window_attention(x))
-        x = self.norm2(x + self.ffn(x))
+        x = x + self.window_attention(self.norm1(x))
+        x = x + self.ffn(self.norm2(x))
 
         return x
 
@@ -518,7 +518,7 @@ class LinearCrossAttention(nn.Module):
 
 class LanguageAttentionBlock(nn.Module):
     """
-    Figure 4 (b): linear cross-attention -> Norm -> FFN -> Norm.
+    Figure 4 (b): Norm -> linear cross-attention -> Norm -> FFN.
     """
 
     def __init__(
@@ -542,8 +542,8 @@ class LanguageAttentionBlock(nn.Module):
         text: torch.Tensor,
     ) -> torch.Tensor:
 
-        x = self.norm1(x + self.attn(x, text))
-        x = self.norm2(x + self.ffn(x))
+        x = x + self.attn(self.norm1(x), text)
+        x = x + self.ffn(self.norm2(x))
 
         return x
 

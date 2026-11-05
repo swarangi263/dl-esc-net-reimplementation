@@ -1,0 +1,40 @@
+#!/bin/bash
+#PBS -N clip_corr_eval
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=02:00:00
+#PBS -j oe
+#PBS -o logs/
+#PBS -k oed
+
+# Correlation-only zero-shot mIoU, original vs fine-tuned CLIP, e.g.:
+#   qsub -v CHECKPOINT=runs/vitl14_b4_spatial/last.pth jobs/eval_clip_correlation.pbs
+#   qsub -v CHECKPOINT=runs/vitl14_b4_spatial/last.pth,BENCHMARK=pc59 jobs/eval_clip_correlation.pbs
+# DENSE=1: value-path last CLIP block (CAT-Seg dense CLIP).
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+
+CHECKPOINT=${CHECKPOINT:?set CHECKPOINT}
+BENCHMARK=${BENCHMARK:-a150}
+DENSE=${DENSE:-}
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+
+python -u scripts/eval_clip_correlation.py \
+    --checkpoint "$CHECKPOINT" \
+    --benchmark "$BENCHMARK" \
+    --data-root "$PROJECT_ROOT/data/eval" \
+    ${DENSE:+--dense-last-layer}
+
+echo "Finished: $(date)"

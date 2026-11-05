@@ -11,10 +11,10 @@ to the mask decoder after the last block (`04_README_MASK.md`).
 ```
              (a) vision attention, per class                (b) language attention, per pixel
 C^n_v&l ─► 1x1 conv ─► C^n_e ┐
-                             ├─ concat ─► Linear 2C→C ─► window MHA ─► Norm ─► FFN ─► Norm ─► C^n_v
+                             ├─ concat ─► Linear 2C→C ─► Norm ─► window MHA ─► Norm ─► FFN ─► C^n_v
 F'_v ────────────────────────┘                                                              │
-                                                     Q = C^n_v, K = V = F_l, linear attention
-                                                     (no positional embedding) ─► Norm ─► FFN ─► Norm ─► C'_v&l
+                                                     Norm ─► Q = C^n_v, K = V = F_l, linear attention
+                                                     (no positional embedding) ─► Norm ─► FFN ─► C'_v&l
 ```
 
 ---
@@ -46,8 +46,8 @@ F'_v ────────────────────────┘
   there's **no positional embedding**. So the result doesn't depend on
   class order and works for any number of classes.
   `test_vlf.py` checks both properties.
-- **Block layout follows Figure 4:** MHA → Norm → FFN → Norm, i.e.
-  post-norm with residual connections.
+- **Block layout follows Figure 4:** Norm → MHA → Norm → FFN, i.e.
+  pre-norm with residual connections (as in Swin).
 
 ### Design decisions (the paper doesn't specify these)
 
@@ -122,7 +122,7 @@ implementation choice.
 | Width C | CLIP embedding dim (512 / 768) | paper, Sec. 3.5 (C^n_e, C^n_v ∈ R^{C×H×W}) | — | — |
 | Vision attention type | Swin window attention | paper, Sec. 3.5 | "we structure the transformer block using the Swin Transformer" | — |
 | Language attention type | Linear attention, no positional embedding | paper, Sec. 3.5 | Order-agnostic, any Nc | — |
-| Block layout | MHA → Norm → FFN → Norm | paper, Figure 4 | — | — |
+| Block layout | Norm → MHA → Norm → FFN (pre-norm) | paper, Figure 4 | — | — |
 | `vlf.window_size` | **7** | not in paper | Swin default; 21 = 3 × 7 | 7. 3 is cheaper; 21 means no windowing for ViT-B. |
 | `vlf.shift_every_other_block` | **true** | not in paper | Swin W-MSA / SW-MSA alternation across the 4 blocks | true |
 | Relative position bias | on | not in paper | Part of Swin | — |

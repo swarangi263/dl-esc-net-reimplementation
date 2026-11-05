@@ -48,7 +48,7 @@ clip:
   # attention layers while keeping the remaining
   # CLIP parameters frozen.
   fine_tune_attention: true
-  fine_tune_policy: "catseg_qv_pos"
+  fine_tune_policy: "catseg_qv"
 
   # Normalize F_v and F_l before dot product so
   # correlation is cosine similarity (Eq. 1).

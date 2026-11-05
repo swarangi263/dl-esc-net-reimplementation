@@ -22,6 +22,7 @@ SAM_CHECKPOINT=$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth
 MODEL=${MODEL:-ViT-B/16}
 ITERATIONS=${ITERATIONS:-500}
 OUTPUT_DIR=${OUTPUT_DIR:-runs/test_vitb16}
+CONFIG=${CONFIG:-configs/escnet.yaml}
 
 cd "$PROJECT_ROOT"
 
@@ -36,6 +37,7 @@ echo "Start: $(date)"
 nvidia-smi
 
 python -u train.py \
+    --config "$CONFIG" \
     --data-root "$DATA_ROOT" \
     --sam-checkpoint "$SAM_CHECKPOINT" \
     --model "$MODEL" \
