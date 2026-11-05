@@ -15,8 +15,8 @@ All runs above use a post-norm VLF (`x = norm(x + attn(x))`).
 ## Ablations
 
 ViT-B/16, 20k iterations, class softmax, clipping, post-norm VLF.
-Zero-shot mIoU (%), single pass, iteration 20k (`best.pth` = `last.pth` except E, whose
-best COCO val was at 15k). COCO val: COCO-Stuff val mIoU, 500 images.
+Zero-shot mIoU (%), single pass, iteration 20k (`best.pth` = `last.pth` except E, whose best COCO
+val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val mIoU, 500 images.
 
 | Run | Change | COCO val | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
 |---|---|---|---|---|---|---|---|
@@ -27,3 +27,4 @@ best COCO val was at 15k). COCO val: COCO-Stuff val mIoU, 500 images.
 | D | A + previous block's C'_v&l carried into the next VLF | 39.57 | 23.03 | 11.25 |  |  |  |
 | E | D + each class's text feature in the language attention query | 39.80 | 21.61 | 10.61 |  |  |  |
 | G | D + dense CLIP last layer (value path, CAT-Seg) | 40.30 | 25.84 | 12.26 |  |  |  |
+| H | G + training augmentation (CAT-Seg: resize, 384 crop, color, flip); `best.pth` at 15k | 40.16 | 26.20 | 12.15 |  |  |  |

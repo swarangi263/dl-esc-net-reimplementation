@@ -29,14 +29,6 @@ data:
 
   image_size: 336
 
-  # [not in paper, CAT-Seg] training augmentation: shortest edge to
-  # crop_size, random crop_size crop, SSD color augmentation,
-  # horizontal flip; the image is then resized to image_size and the
-  # mask kept at crop_size. Training only.
-  # false = resize image and mask to image_size, no augmentation.
-  augment: false
-  crop_size: 384
-
 
 # ============================================================
 # CLIP

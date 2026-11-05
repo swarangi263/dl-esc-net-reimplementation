@@ -25,23 +25,18 @@ def build_coco_stuff_dataset(
     mask_dir,
     image_size=336,
     resize_mask=True,
-    augment=False,
-    crop_size=384,
 ):
     """
     Construct a COCO-Stuff dataset for ESC-Net.
 
     resize_mask=False keeps masks at their original resolution for
     mIoU evaluation (use batch size 1, sizes differ per image).
-    augment=True: CAT-Seg training augmentation (datasets/transforms.py).
     """
 
     transform = build_transform(
         image_size=image_size,
         normalize=True,
         resize_mask=resize_mask,
-        augment=augment,
-        crop_size=crop_size,
     )
 
     dataset = COCOStuffDataset(
