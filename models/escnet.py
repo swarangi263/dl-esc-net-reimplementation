@@ -13,7 +13,7 @@ Paper:
             PPG(C_v&l)               -> pseudo points + masks   (3.3)
             SAM prompt encoder       -> P_sparse, P_dense       (3.3)
             SAM block(F_v, P)        -> F'_v                    (3.4)
-            VLF(C_v&l, F'_v, F_l)    -> C'_v&l [B,Nc,C,H,W]     (3.5)
+            VLF(C_v&l, F'_v, F_l)    -> C'_v&l [B,Nc,W,H,W]     (3.5)
         |
         mask decoder(C'_v&l, CLIP skips) -> M [B,Nc,4H,4W]      (3.6)
 
@@ -23,8 +23,8 @@ Between ESC blocks:
     C_v&l <- C_v&l + head(C'_v&l)
 
 The paper says C_v&l is "progressively refined" by the N blocks but
-does not say how the C-channel C'_v&l becomes the 1-channel map that
-the next PPG and VLF read. We use a 1x1 conv head (C -> 1) added as a
+does not say how the W-channel C'_v&l becomes the 1-channel map that
+the next PPG and VLF read. We use a 1x1 conv head (W -> 1) added as a
 residual to the previous map and ZERO-initialized, so at the start of
 training every PPG sees the original cosine correlation (where the
 PPG temperature 0.01 is calibrated) and the head learns corrections
@@ -123,6 +123,7 @@ class ESCNet(nn.Module):
         ppg_kmeans_iters: int = 10,
         mask_logit_eps: float = 1e-4,
         # VLF
+        vlf_dim: Optional[int] = None,
         vlf_window_size: int = DEFAULT_WINDOW_SIZE,
         vlf_head_dim: int = DEFAULT_HEAD_DIM,
         vlf_mlp_ratio: float = DEFAULT_MLP_RATIO,
@@ -176,7 +177,12 @@ class ESCNet(nn.Module):
                 f"CLIP patch size {patch_size}."
             )
 
+        # VLF width W; C'_v&l, the correlation heads and the decoder
+        # input use it. None = CLIP width.
+        vlf_dim = dim if vlf_dim is None else vlf_dim
+
         self.dim = dim
+        self.vlf_dim = vlf_dim
         self.grid_size = image_size // patch_size
 
         # -------------------------------------------------------------
@@ -226,8 +232,10 @@ class ESCNet(nn.Module):
 
         self.vlf_blocks = nn.ModuleList([
             VisionLanguageFusion(
-                dim=dim,
-                num_heads=dim // vlf_head_dim,
+                dim=vlf_dim,
+                vision_dim=dim,
+                text_dim=dim,
+                num_heads=vlf_dim // vlf_head_dim,
                 window_size=vlf_window_size,
                 shift=vlf_shift_every_other_block and (i % 2 == 1),
                 mlp_ratio=vlf_mlp_ratio,
@@ -241,7 +249,7 @@ class ESCNet(nn.Module):
 
         for _ in range(num_blocks - 1):
 
-            head = nn.Conv2d(dim, 1, kernel_size=1)
+            head = nn.Conv2d(vlf_dim, 1, kernel_size=1)
 
             nn.init.zeros_(head.weight)
             nn.init.zeros_(head.bias)
@@ -261,7 +269,7 @@ class ESCNet(nn.Module):
         )
 
         self.decoder = MaskDecoder(
-            in_dim=dim,
+            in_dim=vlf_dim,
             skip_in_dims=[vision_width] * len(self.skip_layers),
             decoder_dims=decoder_dims,
             skip_dims=skip_dims,
@@ -312,6 +320,7 @@ class ESCNet(nn.Module):
             ppg_softmax_dim=ppg.get("softmax_dim", "class"),
             ppg_kmeans_iters=ppg.get("kmeans_iters", 10),
             mask_logit_eps=sam.get("mask_logit_eps", 1e-4),
+            vlf_dim=vlf.get("dim"),
             vlf_window_size=vlf.get("window_size", DEFAULT_WINDOW_SIZE),
             vlf_head_dim=vlf.get("head_dim", DEFAULT_HEAD_DIM),
             vlf_mlp_ratio=vlf.get("mlp_ratio", DEFAULT_MLP_RATIO),
@@ -387,7 +396,7 @@ class ESCNet(nn.Module):
             ppg                     PPG outputs (points, masks, ...)
             prompts                 P_sparse, P_dense, dense_pe
             vision_features         F'_v      [B, C, H, W]
-            correlation_embedding   C'_v&l    [B, Nc, C, H, W]
+            correlation_embedding   C'_v&l    [B, Nc, W, H, W]
             next_correlation        C_v&l for the next block
                                     [B, Nc, H, W], None for the last
         """

@@ -38,7 +38,9 @@ clip:
   # Supported:
   #   ViT-B/16
   #   ViT-L/14
-  backbone: "ViT-L/14"
+  #   ViT-L/14@336px (full runs; CAT-Seg's backbone)
+  # jobs/train.pbs overrides this with MODEL (default ViT-B/16).
+  backbone: "ViT-L/14@336px"
 
   implementation: "openai_clip"
 
@@ -165,15 +167,22 @@ sam_block:
 # ============================================================
 
 vlf:
+  # [not in paper, implied by Table 4] VLF width W (C^n_e, attention
+  # blocks, C'_v&l, decoder input). F'_v and F_l keep the CLIP width.
+  # null = CLIP width (512 / 768; all runs up to J). 384 brings the
+  # ViT-L/14 model to ~454M parameters (paper: 451.3M; ours at 768:
+  # 498.3M).
+  dim: 384
+
   # [not in paper] Swin window size (Swin default).
   # 21x21 grid = 3x3 windows; 24x24 is padded to 28x28.
   window_size: 7
 
   # [not in paper] Head dimension (CLIP's head dim).
-  # 8 heads for C=512 (ViT-B/16), 12 for C=768 (ViT-L/14).
+  # heads = dim / 64: 6 for W=384.
   head_dim: 64
 
-  # [not in paper] FFN hidden size = mlp_ratio * C (Swin / ViT).
+  # [not in paper] FFN hidden size = mlp_ratio * W (Swin / ViT).
   mlp_ratio: 4.0
 
   # [not in paper] Shifted windows in ESC blocks 2 and 4, so the

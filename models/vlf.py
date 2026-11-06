@@ -9,9 +9,9 @@ F'_v (image guidance) and the CLIP text feature F_l (text guidance).
 
     (a) Vision attention (per class n, all classes batched):
 
-        C^n_e = Conv1x1(C^n_v&l)                    [C, H, W]
-        x     = [C^n_e ; F'_v]                      concat, [2C, H, W]
-        C^n_v = Swin-style transformer block(x)     [C, H, W]
+        C^n_e = Conv1x1(C^n_v&l)                    [W, H, W]
+        x     = [C^n_e ; F'_v]                      concat, [W+C, H, W]
+        C^n_v = Swin-style transformer block(x)     [W, H, W]
 
     (b) Language attention (per pixel, across classes):
 
@@ -21,7 +21,9 @@ F'_v (image guidance) and the CLIP text feature F_l (text guidance).
         NO positional embedding -> order-agnostic, any number of
         classes Nc
 
-    output: C'_v&l                                  [Nc, C, H, W]
+    output: C'_v&l                                  [Nc, W, H, W]
+
+    C = CLIP width, W = VLF width (vlf.dim, default C).
 
 Both blocks follow Figure 4: Norm -> MHA -> Norm -> FFN (pre-norm,
 with residual connections, as in Swin).
@@ -34,10 +36,12 @@ Implementation choices not fixed by the paper (see 03_README_VLF.md):
     - windows are shifted by 3 in every second ESC block, so the
       4 ESC blocks form two Swin W-MSA / SW-MSA pairs
     - Swin relative position bias inside each window
-    - head dimension 64 (CLIP's head dimension): 8 heads for C = 512,
-      12 heads for C = 768
-    - FFN hidden size 4 * C, GELU (Swin / ViT default)
-    - a linear layer maps the 2C concatenation to C before attention
+    - VLF width W (vlf.dim; default C). C^n_e, the attention blocks
+      and C'_v&l have width W; F'_v and F_l keep the CLIP width C
+    - head dimension 64 (CLIP's head dimension): W / 64 heads
+    - FFN hidden size 4 * W, GELU (Swin / ViT default)
+    - a linear layer maps the (W + C) concatenation to W before
+      attention
     - classes are processed in chunks (class_chunk_size), optionally
       with gradient checkpointing, to bound memory for large Nc; the
       output is unchanged (models/chunking.py)
@@ -559,10 +563,13 @@ class VisionLanguageFusion(nn.Module):
     Parameters
     ----------
     dim : int
-        C, the CLIP joint embedding width (512 / 768).
+        W, the VLF width (width of C'_v&l).
+
+    vision_dim : int, optional
+        Width of F'_v. Defaults to dim.
 
     text_dim : int, optional
-        Width of F_l. Defaults to dim (CLIP joint space).
+        Width of F_l. Defaults to vision_dim (CLIP joint space).
 
     num_heads : int, optional
         Defaults to dim // 64.
@@ -587,6 +594,7 @@ class VisionLanguageFusion(nn.Module):
     def __init__(
         self,
         dim: int,
+        vision_dim: Optional[int] = None,
         text_dim: Optional[int] = None,
         num_heads: Optional[int] = None,
         window_size: int = DEFAULT_WINDOW_SIZE,
@@ -597,18 +605,20 @@ class VisionLanguageFusion(nn.Module):
     ):
         super().__init__()
 
-        text_dim = dim if text_dim is None else text_dim
+        vision_dim = dim if vision_dim is None else vision_dim
+        text_dim = vision_dim if text_dim is None else text_dim
         num_heads = dim // DEFAULT_HEAD_DIM if num_heads is None else num_heads
 
         self.dim = dim
+        self.vision_dim = vision_dim
         self.class_chunk_size = class_chunk_size
         self.checkpoint_chunks = checkpoint_chunks
 
-        # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [C, H, W]
+        # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [W, H, W]
         self.corr_embed = nn.Conv2d(1, dim, kernel_size=1)
 
         self.vision_block = VisionAttentionBlock(
-            in_dim=2 * dim,
+            in_dim=dim + vision_dim,
             dim=dim,
             num_heads=num_heads,
             window_size=window_size,
@@ -644,14 +654,14 @@ class VisionLanguageFusion(nn.Module):
         Returns
         -------
         refined : Tensor
-            C'_v&l, [B, Nc, C, H, W].
+            C'_v&l, [B, Nc, W, H, W] (W = dim).
         """
 
         num_classes = correlation.shape[1]
 
-        if vision_features.shape[1] != self.dim:
+        if vision_features.shape[1] != self.vision_dim:
             raise ValueError(
-                f"Expected F'_v with {self.dim} channels, "
+                f"Expected F'_v with {self.vision_dim} channels, "
                 f"got {vision_features.shape[1]}."
             )
 
@@ -686,11 +696,12 @@ class VisionLanguageFusion(nn.Module):
         vision_features [B, C, H, W]   F'_v
         text_features   [Nc, C]        full F_l (keys / values)
 
-        returns         [B, n, C, H, W]
+        returns         [B, n, W, H, W]   (W = self.dim)
         """
 
         batch_size, num_classes, height, width = correlation.shape
         channels = self.dim
+        vision_channels = self.vision_dim
 
         # -------------------------------------------------------------
         # (a) image guidance, one problem per (b, n)
@@ -705,13 +716,13 @@ class VisionLanguageFusion(nn.Module):
         vision = vision_features.unsqueeze(1).expand(
             -1, num_classes, -1, -1, -1,
         ).reshape(
-            batch_size * num_classes, channels, height, width,
+            batch_size * num_classes, vision_channels, height, width,
         )
 
-        # [B*Nc, H, W, 2C]
+        # [B*Nc, H, W, W + C]
         x = torch.cat([embedded, vision], dim=1).permute(0, 2, 3, 1)
 
-        # [B*Nc, H, W, C]
+        # [B*Nc, H, W, W]
         x = self.vision_block(x)
 
         # -------------------------------------------------------------

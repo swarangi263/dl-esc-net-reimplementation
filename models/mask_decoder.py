@@ -9,7 +9,7 @@ composed of bilinear interpolation and 3x3 convolution layers ...
 and employ CLIP image encoder features as skip connections."
 
 Input:
-    C'_v&l from the last ESC block      [B, Nc, C, H, W]
+    C'_v&l from the last ESC block      [B, Nc, W, H, W]
     intermediate CLIP feature maps      [B, width, H, W] each
 
 Output:
@@ -91,7 +91,7 @@ class MaskDecoder(nn.Module):
     Parameters
     ----------
     in_dim : int
-        C, channel width of C'_v&l.
+        W, channel width of C'_v&l (the VLF width).
 
     skip_in_dims : sequence[int]
         Channel width of each CLIP skip map, ordered coarse stage first
