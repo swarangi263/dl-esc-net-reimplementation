@@ -12,7 +12,9 @@ runs 3 and 4 use ViT-L/14@336px.
 | Ours: run 1 (class softmax, no clipping, `best.pth`) | sliding window | 29.16 | 15.31 | 57.59 | 96.34 | 78.67 |
 | Ours: run 2 (spatial softmax, clipping, `best.pth`) | single pass | 27.53 | 15.15 | 54.10 | 95.98 | 76.43 |
 | Ours: run 3 (class softmax, clipping, ViT-L/14@336px, `best.pth` = 80k) | single pass | 28.11 | 14.87 | 55.72 | 96.36 | 77.40 |
-| Ours: run 4 (class softmax, clipping, ViT-L/14@336px, dense last layer, pre-norm VLF, Q/V tuning, VLF width 384, `best.pth` = 65k) | single pass | **33.26** | **16.86** | **57.83** | **97.03** | **79.77** |
+| Ours: pilot (class softmax, no clipping, ViT-L/14, pre-norm VLF, Q/V tuning; stopped at 24.7k of 80k, `best.pth` = 20k) | single pass | 28.07 | 15.27 |  |  |  |
+| Ours: run 4 (class softmax, clipping, ViT-L/14@336px, dense last layer, pre-norm VLF, Q/V tuning, VLF width 384, `best.pth` = 65k) | single pass | 33.26 | 16.86 | 57.83 | **97.03** | 79.77 |
+| Ours: run 4 (same checkpoint) | sliding window | **34.23** | **17.48** | **58.82** | 96.67 | **79.93** |
 
 Runs 1–3 use a post-norm VLF (`x = norm(x + attn(x))`), the
 standard CLIP last layer (no dense features), fine-tune all CLIP
@@ -20,6 +22,17 @@ attention parameters and run the VLF at the CLIP width (768).
 Run 4 uses the current `configs/escnet.yaml`: dense CLIP last layer,
 pre-norm VLF, CLIP Q/V weights only and `vlf.dim` 384 (~454M
 parameters, paper 451.3M). Its best COCO-Stuff val mIoU is 47.93.
+Sliding window (CAT-Seg's protocol, used by both papers) adds about
+1 point on A-150 and PC-59 and 0.6 on PC-459, as for run 1; the
+remaining gap to ESC-Net is 7.6 (A-150), 9.5 (PC-459) and 6.8 (PC-59).
+
+The pilot (logs/pilot-vitL14-prenorm-qv-20k/) tests pre-norm VLF + Q/V
+tuning at L/14 without the dense last layer (standard last block, VLF
+at the CLIP width). It is a partial run: the cosine schedule is set
+for 80k but training stopped at 24.7k, so `best.pth` (20k, COCO val
+43.34) has a high learning rate. It matches runs 1–3, so pre-norm and
+Q/V add nothing at L/14 either (as B / B.1 at B/16), and run 4's gain
+comes from the dense last layer and/or `vlf.dim` 384.
 
 ## Ablations
 
