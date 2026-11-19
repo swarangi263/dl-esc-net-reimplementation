@@ -57,6 +57,11 @@ Implementation choices not fixed by the paper (see 02_README_SAM.md):
       chunk). With checkpoint_chunks, each chunk is recomputed in the
       backward pass instead of keeping its activations (training
       only). Neither option changes the result.
+
+    - [ablation, sam_block.per_class_vlf] forward_per_class also
+      returns Conv(F^n_v) for every class, so the VLF of class n can
+      read its own prompted features. Because the 1x1 conv is affine,
+      their class mean equals F'_v above exactly.
 """
 
 from typing import Optional
@@ -346,6 +351,88 @@ class SAMBlock(nn.Module):
         """
 
         return self._refine_chunk(*args).sum(dim=1)
+
+    def _refine_chunk_fused(self, *args) -> torch.Tensor:
+        """
+        Conv(F^n_v) for the classes of one chunk, [B, n, C, H, W].
+        """
+
+        maps = self._refine_chunk(*args)
+
+        batch_size, num_classes = maps.shape[:2]
+
+        fused = self.fuse(maps.flatten(0, 1))
+
+        return fused.view(
+            batch_size, num_classes, *fused.shape[1:],
+        )
+
+    def forward_per_class(
+        self,
+        vision_features: torch.Tensor,
+        sparse_prompts: torch.Tensor,
+        dense_prompts: torch.Tensor,
+        dense_pe: torch.Tensor,
+    ):
+        """
+        [ablation, sam_block.per_class_vlf] Same inputs as forward.
+
+        Returns
+        -------
+        refined : Tensor
+            F'_v, [B, C, H, W], equal to forward()'s output.
+
+        per_class : Tensor
+            Conv(F^n_v) for every class, [B, Nc, C, H, W]. With
+            checkpoint_chunks, only these outputs are stored per chunk.
+        """
+
+        self._validate(
+            vision_features,
+            sparse_prompts,
+            dense_prompts,
+            dense_pe,
+        )
+
+        num_classes = sparse_prompts.shape[1]
+
+        chunk_size = self.class_chunk_size or num_classes
+
+        use_checkpoint = (
+            self.checkpoint_chunks
+            and self.training
+            and torch.is_grad_enabled()
+        )
+
+        image = self.proj_in(vision_features)
+
+        chunks = []
+
+        for start in range(0, num_classes, chunk_size):
+
+            chunk = slice(start, start + chunk_size)
+
+            args = (
+                image,
+                sparse_prompts[:, chunk],
+                dense_prompts[:, chunk],
+                dense_pe,
+            )
+
+            if use_checkpoint:
+                chunks.append(
+                    checkpoint_activations(
+                        self._refine_chunk_fused,
+                        *args,
+                        use_reentrant=False,
+                    )
+                )
+            else:
+                chunks.append(self._refine_chunk_fused(*args))
+
+        per_class = torch.cat(chunks, dim=1)
+
+        return per_class.mean(dim=1), per_class
 
     # -----------------------------------------------------------------
     # Forward

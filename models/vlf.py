@@ -583,6 +583,15 @@ class VisionLanguageFusion(nn.Module):
     mlp_ratio : float
         FFN hidden size = mlp_ratio * dim.
 
+    corr_kernel : int
+        Kernel size of the correlation embedding conv (odd, "same"
+        padding). 1 = all runs up to M; 7 = CAT-Seg.
+
+    guidance_dim : int, optional
+        If set, F'_v (3x3 conv + ReLU) and F_l (linear + ReLU) are
+        projected to this width before the VLF, as CAT-Seg does for
+        its appearance / text guidance. None = use them at full width.
+
     class_chunk_size : int, optional
         Classes per call (memory only, same output). None = all.
 
@@ -600,10 +609,17 @@ class VisionLanguageFusion(nn.Module):
         window_size: int = DEFAULT_WINDOW_SIZE,
         shift: bool = False,
         mlp_ratio: float = DEFAULT_MLP_RATIO,
+        corr_kernel: int = 1,
+        guidance_dim: Optional[int] = None,
         class_chunk_size: Optional[int] = 16,
         checkpoint_chunks: bool = False,
     ):
         super().__init__()
+
+        if corr_kernel < 1 or corr_kernel % 2 == 0:
+            raise ValueError(
+                f"corr_kernel must be a positive odd number, got {corr_kernel}."
+            )
 
         vision_dim = dim if vision_dim is None else vision_dim
         text_dim = vision_dim if text_dim is None else text_dim
@@ -614,11 +630,37 @@ class VisionLanguageFusion(nn.Module):
         self.class_chunk_size = class_chunk_size
         self.checkpoint_chunks = checkpoint_chunks
 
-        # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [W, H, W]
-        self.corr_embed = nn.Conv2d(1, dim, kernel_size=1)
+        # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [W, H, W].
+        # Kernel size not in the paper; CAT-Seg uses 7x7.
+        self.corr_embed = nn.Conv2d(
+            1, dim, kernel_size=corr_kernel, padding=corr_kernel // 2,
+        )
+
+        # [not in paper, CAT-Seg guidance projections] F'_v and F_l
+        # projected to guidance_dim. CAT-Seg projects once for all
+        # layers; here every block has its own, since F'_v changes
+        # from block to block.
+        if guidance_dim is None:
+            self.vision_guidance = None
+            self.text_guidance = None
+            guided_vision_dim = vision_dim
+            guided_text_dim = text_dim
+        else:
+            self.vision_guidance = nn.Sequential(
+                nn.Conv2d(vision_dim, guidance_dim, kernel_size=3, padding=1),
+                nn.ReLU(),
+            )
+            self.text_guidance = nn.Sequential(
+                nn.Linear(text_dim, guidance_dim),
+                nn.ReLU(),
+            )
+            guided_vision_dim = guidance_dim
+            guided_text_dim = guidance_dim
+
+        self.guided_vision_dim = guided_vision_dim
 
         self.vision_block = VisionAttentionBlock(
-            in_dim=dim + vision_dim,
+            in_dim=dim + guided_vision_dim,
             dim=dim,
             num_heads=num_heads,
             window_size=window_size,
@@ -628,7 +670,7 @@ class VisionLanguageFusion(nn.Module):
 
         self.language_block = LanguageAttentionBlock(
             dim=dim,
-            text_dim=text_dim,
+            text_dim=guided_text_dim,
             num_heads=num_heads,
             mlp_ratio=mlp_ratio,
         )
@@ -646,7 +688,9 @@ class VisionLanguageFusion(nn.Module):
             C_v&l, [B, Nc, H, W].
 
         vision_features : Tensor
-            F'_v from the SAM block, [B, C, H, W].
+            F'_v from the SAM block, [B, C, H, W], shared by all
+            classes; or [B, Nc, C, H, W], one map per class
+            (sam_block.per_class_vlf).
 
         text_features : Tensor
             F_l, [Nc, C].
@@ -659,10 +703,18 @@ class VisionLanguageFusion(nn.Module):
 
         num_classes = correlation.shape[1]
 
-        if vision_features.shape[1] != self.vision_dim:
+        per_class_vision = vision_features.dim() == 5
+
+        if vision_features.shape[-3] != self.vision_dim:
             raise ValueError(
                 f"Expected F'_v with {self.vision_dim} channels, "
-                f"got {vision_features.shape[1]}."
+                f"got {vision_features.shape[-3]}."
+            )
+
+        if per_class_vision and vision_features.shape[1] != num_classes:
+            raise ValueError(
+                f"{vision_features.shape[1]} per-class F'_v maps for "
+                f"{num_classes} correlation maps."
             )
 
         if text_features.shape[0] != num_classes:
@@ -671,9 +723,25 @@ class VisionLanguageFusion(nn.Module):
                 f"{num_classes} correlation maps."
             )
 
+        # Projected once here: shared by every class chunk.
+        if self.text_guidance is not None:
+            text_features = self.text_guidance(text_features)
+
+        if self.vision_guidance is not None and not per_class_vision:
+            vision_features = self.vision_guidance(vision_features)
+
         # Classes are independent here: in (b) the keys / values are
         # F_l only. Every chunk therefore gets the FULL F_l, and the
         # chunked result equals the unchunked one.
+        if per_class_vision:
+            return run_class_chunks(
+                self._fuse,
+                (correlation, vision_features),
+                text_features,
+                chunk_size=self.class_chunk_size,
+                use_checkpoint=self.checkpoint_chunks and self.training,
+            )
+
         return run_class_chunks(
             self._fuse,
             correlation,
@@ -693,7 +761,7 @@ class VisionLanguageFusion(nn.Module):
         VLF for one chunk of classes.
 
         correlation     [B, n, H, W]   chunk of C_v&l
-        vision_features [B, C, H, W]   F'_v
+        vision_features [B, C, H, W]   F'_v, or [B, n, C, H, W] per class
         text_features   [Nc, C]        full F_l (keys / values)
 
         returns         [B, n, W, H, W]   (W = self.dim)
@@ -701,8 +769,6 @@ class VisionLanguageFusion(nn.Module):
 
         batch_size, num_classes, height, width = correlation.shape
         channels = self.dim
-        vision_channels = self.vision_dim
-
         # -------------------------------------------------------------
         # (a) image guidance, one problem per (b, n)
         # -------------------------------------------------------------
@@ -713,13 +779,23 @@ class VisionLanguageFusion(nn.Module):
             )
         )
 
-        vision = vision_features.unsqueeze(1).expand(
-            -1, num_classes, -1, -1, -1,
-        ).reshape(
-            batch_size * num_classes, vision_channels, height, width,
-        )
+        if vision_features.dim() == 4:
+            # Shared F'_v, already projected in forward().
+            vision = vision_features.unsqueeze(1).expand(
+                -1, num_classes, -1, -1, -1,
+            ).reshape(
+                batch_size * num_classes, self.guided_vision_dim,
+                height, width,
+            )
+        else:
+            vision = vision_features.reshape(
+                batch_size * num_classes, self.vision_dim, height, width,
+            )
 
-        # [B*Nc, H, W, W + C]
+            if self.vision_guidance is not None:
+                vision = self.vision_guidance(vision)
+
+        # [B*Nc, H, W, W + C] (C = guidance_dim if projected)
         x = torch.cat([embedded, vision], dim=1).permute(0, 2, 3, 1)
 
         # [B*Nc, H, W, W]

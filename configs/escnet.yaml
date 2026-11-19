@@ -44,6 +44,9 @@ clip:
 
   implementation: "openai_clip"
 
+  # [not in paper] Text prompt per class. "A photo of a {}" = all
+  # runs so far (this key was not read before ablation M, so earlier
+  # runs used the same default). CAT-Seg: "A photo of a {} in the scene".
   prompt_template: "A photo of a {}"
 
   # ESC-Net follows CAT-Seg by fine-tuning CLIP
@@ -66,6 +69,13 @@ clip:
   # Normalize F_v and F_l before dot product so
   # correlation is cosine similarity (Eq. 1).
   normalize_features: true
+
+  # [not in paper] F_v given to the first SAM block and VLF. true =
+  # L2-normalised (all runs up to N; ~1/sqrt(C) per channel, ~10x
+  # smaller than SAM's prompts expect). false = raw F_v after ln_post
+  # + projection (CAT-Seg appearance guidance). The correlation is
+  # cosine either way. false from run 5 (ablation O).
+  normalize_vision_input: false
 
 
 # ============================================================
@@ -158,6 +168,12 @@ sam_block:
   # two-way blocks. false = "rand init" ablation, Table 2 (b).
   pretrained: true
 
+  # [ablation, not in paper] true = the VLF of class n reads its own
+  # prompted map Conv(F^n_v) instead of the shared class mean F'_v.
+  # F'_v passed to the next ESC block is unchanged. false = all runs
+  # so far.
+  per_class_vlf: false
+
   # [not in paper] SAM has only 2 pretrained two-way blocks;
   # ESC block i is initialised from SAM layer (i mod 2).
 
@@ -188,6 +204,16 @@ vlf:
   # [not in paper] Shifted windows in ESC blocks 2 and 4, so the
   # four blocks form two Swin W-MSA / SW-MSA pairs.
   shift_every_other_block: true
+
+  # [not in paper] Kernel size of the correlation embedding conv
+  # (Fig. 4 (a) "Conv", C^n_v&l -> C^n_e). 1 = all runs up to M
+  # (each channel a scaled copy of the correlation); 7 = CAT-Seg.
+  corr_kernel: 1
+
+  # [not in paper, CAT-Seg guidance projections] project F'_v
+  # (3x3 conv + ReLU) and F_l (linear + ReLU) to this width before
+  # each VLF. null = full CLIP width (all runs up to N); CAT-Seg: 128.
+  guidance_dim: null
 
 
 # ============================================================

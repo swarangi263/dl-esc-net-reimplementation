@@ -41,7 +41,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from models.clip_encoder import ESCNetCLIPEncoder
+from models.clip_encoder import DEFAULT_PROMPT_TEMPLATE, ESCNetCLIPEncoder
 from models.correlation import VisionLanguageCorrelation
 from models.ppg import PseudoPromptGenerator
 from models.sam_prompt import (
@@ -110,8 +110,11 @@ class ESCNet(nn.Module):
         fine_tune_attention: bool = True,
         clip_fine_tune_policy: str = "all_attn",
         clip_dense_last_layer: bool = False,
+        clip_prompt_template: str = DEFAULT_PROMPT_TEMPLATE,
+        clip_normalize_vision_input: bool = True,
         sam_checkpoint: Optional[str] = None,
         sam_pretrained: bool = True,
+        sam_per_class_vlf: bool = False,
         class_chunk_size: Optional[int] = 16,
         checkpoint_chunks: bool = False,
         num_blocks: int = 4,
@@ -128,6 +131,8 @@ class ESCNet(nn.Module):
         vlf_head_dim: int = DEFAULT_HEAD_DIM,
         vlf_mlp_ratio: float = DEFAULT_MLP_RATIO,
         vlf_shift_every_other_block: bool = True,
+        vlf_corr_kernel: int = 1,
+        vlf_guidance_dim: Optional[int] = None,
         # Decoder
         decoder_dims: Sequence[int] = DEFAULT_DECODER_DIMS,
         skip_dims: Sequence[int] = DEFAULT_SKIP_DIMS,
@@ -156,6 +161,7 @@ class ESCNet(nn.Module):
             fine_tune_attention=fine_tune_attention,
             fine_tune_policy=clip_fine_tune_policy,
             dense_last_layer=clip_dense_last_layer,
+            prompt_template=clip_prompt_template,
         )
 
         # OpenAI CLIP loads fp16 weights on CUDA. Keep everything in
@@ -183,6 +189,22 @@ class ESCNet(nn.Module):
 
         self.dim = dim
         self.vlf_dim = vlf_dim
+
+        # [ablation] True: the L2-normalised F_v goes to the first SAM
+        # block and the VLF (all runs up to N). False: the raw F_v
+        # (after ln_post + projection, CAT-Seg's appearance guidance);
+        # the correlation (Eq. 1) normalises it either way.
+        self.normalize_vision_input = clip_normalize_vision_input
+
+        # [diagnostic, eval only] None, "no_prompts" (PPG prompts
+        # zeroed before the SAM blocks) or "no_sam" (SAM blocks
+        # skipped, F'_v = F_v). Set by evaluate.py --bypass.
+        self.sam_bypass: Optional[str] = None
+
+        # [ablation] VLF of class n reads Conv(F^n_v) instead of the
+        # shared class mean F'_v. F'_v passed to the next block is
+        # unchanged.
+        self.sam_per_class_vlf = sam_per_class_vlf
         self.grid_size = image_size // patch_size
 
         # -------------------------------------------------------------
@@ -239,6 +261,8 @@ class ESCNet(nn.Module):
                 window_size=vlf_window_size,
                 shift=vlf_shift_every_other_block and (i % 2 == 1),
                 mlp_ratio=vlf_mlp_ratio,
+                corr_kernel=vlf_corr_kernel,
+                guidance_dim=vlf_guidance_dim,
                 class_chunk_size=class_chunk_size,
                 checkpoint_chunks=checkpoint_chunks,
             )
@@ -309,8 +333,15 @@ class ESCNet(nn.Module):
             ),
             clip_fine_tune_policy=config["clip"].get("fine_tune_policy","all_attn",),
             clip_dense_last_layer=config["clip"].get("dense_last_layer", False),
+            clip_prompt_template=config["clip"].get(
+                "prompt_template", DEFAULT_PROMPT_TEMPLATE,
+            ),
+            clip_normalize_vision_input=config["clip"].get(
+                "normalize_vision_input", True,
+            ),
             sam_checkpoint=sam.get("checkpoint"),
             sam_pretrained=sam_block.get("pretrained", True),
+            sam_per_class_vlf=sam_block.get("per_class_vlf", False),
             num_blocks=config["esc"]["num_blocks"],
             class_chunk_size=config["esc"].get("class_chunk_size", 16),
             checkpoint_chunks=config["esc"].get("checkpoint_chunks", False),
@@ -327,6 +358,8 @@ class ESCNet(nn.Module):
             vlf_shift_every_other_block=vlf.get(
                 "shift_every_other_block", True,
             ),
+            vlf_corr_kernel=vlf.get("corr_kernel", 1),
+            vlf_guidance_dim=vlf.get("guidance_dim"),
             decoder_dims=tuple(
                 decoder.get("decoder_dims", DEFAULT_DECODER_DIMS)
             ),
@@ -359,10 +392,12 @@ class ESCNet(nn.Module):
             skips            list of [B, width, H, W], coarse first
         """
 
+        # The correlation normalises F_v itself, so this only changes
+        # what the ESC blocks receive.
         F_v, skips = self.clip_encoder.encode_image_multilevel(
             images,
             intermediate_layers=self.skip_layers,
-            normalize=True,
+            normalize=self.normalize_vision_input,
         )
 
         F_l = self.clip_encoder.encode_text(
@@ -409,12 +444,37 @@ class ESCNet(nn.Module):
             ppg_out["masks"],
         )
 
-        refined_vision = self.sam_blocks[index](
-            vision_features,
-            prompts["sparse"],
-            prompts["dense"],
-            prompts["dense_pe"],
-        )
+        if self.sam_bypass == "no_prompts":
+            prompts = {
+                **prompts,
+                "sparse": torch.zeros_like(prompts["sparse"]),
+                "dense": torch.zeros_like(prompts["dense"]),
+            }
+
+        # VLF image input: F'_v, or one map per class (per_class_vlf)
+        vlf_vision = None
+
+        if self.sam_bypass == "no_sam":
+            refined_vision = vision_features
+        elif self.sam_per_class_vlf:
+            refined_vision, vlf_vision = (
+                self.sam_blocks[index].forward_per_class(
+                    vision_features,
+                    prompts["sparse"],
+                    prompts["dense"],
+                    prompts["dense_pe"],
+                )
+            )
+        else:
+            refined_vision = self.sam_blocks[index](
+                vision_features,
+                prompts["sparse"],
+                prompts["dense"],
+                prompts["dense_pe"],
+            )
+
+        if vlf_vision is None:
+            vlf_vision = refined_vision
 
         out = {
             "ppg": ppg_out,
@@ -427,7 +487,7 @@ class ESCNet(nn.Module):
 
         embedding = self.vlf_blocks[index](
             correlation,
-            refined_vision,
+            vlf_vision,
             text_features,
         )
 
