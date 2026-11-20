@@ -228,6 +228,12 @@ decoder:
   # [not in paper] CLIP skip maps are 1x1-projected to these widths.
   skip_dims: [32, 16]
 
+  # [not in paper] how the CLIP skips reach their decoder stage.
+  # "bilinear": 1x1 conv at the CLIP grid, then bilinear resize (all
+  # runs up to O and run 5). "catseg": CAT-Seg's learned ConvTranspose2d
+  # upsampling (x2 / x4, widths 256 / 128), then 3x3 conv + ReLU.
+  skip_upsample: "bilinear"
+
   # [not in paper] CLIP layers used as skips, deepest first.
   # null = (2/3, 1/3 of depth): (8, 4) for ViT-B/16,
   # (16, 8) for ViT-L/14.

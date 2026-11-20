@@ -136,6 +136,7 @@ class ESCNet(nn.Module):
         # Decoder
         decoder_dims: Sequence[int] = DEFAULT_DECODER_DIMS,
         skip_dims: Sequence[int] = DEFAULT_SKIP_DIMS,
+        decoder_skip_upsample: str = "bilinear",
         skip_layers: Optional[Sequence[int]] = None,
     ):
         super().__init__()
@@ -297,6 +298,7 @@ class ESCNet(nn.Module):
             skip_in_dims=[vision_width] * len(self.skip_layers),
             decoder_dims=decoder_dims,
             skip_dims=skip_dims,
+            skip_upsample=decoder_skip_upsample,
             class_chunk_size=class_chunk_size,
             checkpoint_chunks=checkpoint_chunks,
         )
@@ -364,6 +366,7 @@ class ESCNet(nn.Module):
                 decoder.get("decoder_dims", DEFAULT_DECODER_DIMS)
             ),
             skip_dims=tuple(decoder.get("skip_dims", DEFAULT_SKIP_DIMS)),
+            decoder_skip_upsample=decoder.get("skip_upsample", "bilinear"),
             skip_layers=decoder.get("skip_layers"),
         )
 

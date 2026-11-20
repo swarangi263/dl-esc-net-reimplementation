@@ -51,6 +51,12 @@ DEFAULT_SKIP_DIMS = (32, 16)
 
 CHANNELS_PER_GROUP = 16
 
+SKIP_UPSAMPLE_MODES = ("bilinear", "catseg")
+
+# [CAT-Seg] width of the learned skip upsampling, one per stage
+# (upsample1 / upsample2 in cat_seg_predictor / aggregator).
+CATSEG_SKIP_UPSAMPLE_DIMS = (256, 128)
+
 
 def default_skip_layers(num_layers: int):
     """
@@ -104,6 +110,14 @@ class MaskDecoder(nn.Module):
     skip_dims : sequence[int]
         Width each skip is projected to before concatenation.
 
+    skip_upsample : str
+        "bilinear": each skip is 1x1-projected at the CLIP grid and
+        bilinearly resized to its stage (all runs up to O).
+        "catseg": CAT-Seg's skip path. Skip i is upsampled by a learned
+        ConvTranspose2d (x2, x4, ...) to its stage resolution, then
+        projected by a 3x3 conv + ReLU. The decoder trunk (bilinear x2
+        + 3x3 conv, paper Sec. 3.6) is the same in both modes.
+
     class_chunk_size : int, optional
         Classes per call (memory only, same output). None = all.
 
@@ -118,11 +132,19 @@ class MaskDecoder(nn.Module):
         skip_in_dims: Sequence[int],
         decoder_dims: Sequence[int] = DEFAULT_DECODER_DIMS,
         skip_dims: Sequence[int] = DEFAULT_SKIP_DIMS,
+        skip_upsample: str = "bilinear",
         class_chunk_size: Optional[int] = 16,
         checkpoint_chunks: bool = False,
     ):
         super().__init__()
 
+        if skip_upsample not in SKIP_UPSAMPLE_MODES:
+            raise ValueError(
+                f"skip_upsample must be one of {SKIP_UPSAMPLE_MODES}, "
+                f"got {skip_upsample!r}."
+            )
+
+        self.skip_upsample = skip_upsample
         self.class_chunk_size = class_chunk_size
         self.checkpoint_chunks = checkpoint_chunks
 
@@ -141,10 +163,32 @@ class MaskDecoder(nn.Module):
 
         self.stem = conv3x3_block(in_dim, decoder_dims[0])
 
-        self.skip_projs = nn.ModuleList([
-            nn.Conv2d(skip_in, skip_out, kernel_size=1)
-            for skip_in, skip_out in zip(skip_in_dims, skip_dims)
-        ])
+        if skip_upsample == "bilinear":
+            self.skip_projs = nn.ModuleList([
+                nn.Conv2d(skip_in, skip_out, kernel_size=1)
+                for skip_in, skip_out in zip(skip_in_dims, skip_dims)
+            ])
+        else:
+            if self.num_stages > len(CATSEG_SKIP_UPSAMPLE_DIMS):
+                raise ValueError(
+                    f"skip_upsample='catseg' supports at most "
+                    f"{len(CATSEG_SKIP_UPSAMPLE_DIMS)} skip stages."
+                )
+
+            # Stage i runs at 2^(i+1) x the CLIP grid.
+            self.skip_projs = nn.ModuleList([
+                nn.Sequential(
+                    nn.ConvTranspose2d(
+                        skip_in, up_dim,
+                        kernel_size=2 ** (i + 1), stride=2 ** (i + 1),
+                    ),
+                    nn.Conv2d(up_dim, skip_out, kernel_size=3, padding=1),
+                    nn.ReLU(inplace=True),
+                )
+                for i, (skip_in, skip_out, up_dim) in enumerate(
+                    zip(skip_in_dims, skip_dims, CATSEG_SKIP_UPSAMPLE_DIMS)
+                )
+            ])
 
         self.stages = nn.ModuleList([
             conv3x3_block(
@@ -234,7 +278,8 @@ class MaskDecoder(nn.Module):
                 align_corners=False,
             )
 
-            s = F.interpolate(
+            # "catseg" skips are already at the stage resolution.
+            s = skip if skip.shape[-2:] == x.shape[-2:] else F.interpolate(
                 skip,
                 size=x.shape[-2:],
                 mode="bilinear",
