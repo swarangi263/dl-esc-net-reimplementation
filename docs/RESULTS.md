@@ -8,6 +8,7 @@ runs 3 and 4 use ViT-L/14@336px.
 |---|---|---|---|---|---|---|
 | ESC-Net (paper) | — | 41.8 | 27.0 | 65.6 | 98.3 | 86.3 |
 | CAT-Seg (paper) | sliding window | 37.9 | 23.8 | 63.3 | 97.0 | 82.5 |
+| CAT-Seg ViT-L, released weights, our data (re-evaluated) | sliding window | 37.79 | 23.76 | 61.93 | 96.97 | 82.45 |
 | Ours: run 1 (class softmax, no clipping, `best.pth`) | single pass | 28.21 | 15.18 | 56.77 | 96.40 | 77.87 |
 | Ours: run 1 (class softmax, no clipping, `best.pth`) | sliding window | 29.16 | 15.31 | 57.59 | 96.34 | 78.67 |
 | Ours: run 2 (spatial softmax, clipping, `best.pth`) | single pass | 27.53 | 15.15 | 54.10 | 95.98 | 76.43 |
@@ -34,10 +35,41 @@ for 80k but training stopped at 24.7k, so `best.pth` (20k, COCO val
 Q/V add nothing at L/14 either (as B / B.1 at B/16), and run 4's gain
 comes from the dense last layer and/or `vlf.dim` 384.
 
+## CAT-Seg baseline (re-evaluation)
+
+CAT-Seg's released ViT-B (`model_base.pth`, `configs/vitb_384.yaml`)
+and ViT-L (`model_large.pth`, `configs/vitl_336.yaml`) weights,
+evaluated with CAT-Seg's own code (detectron2, sliding window, 4 GPUs)
+on our benchmark data (`data/eval`). Logs: `logs/catseg-baseline/`.
+Run by Ananya.
+
+| Model | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
+|---|---|---|---|---|---|
+| CAT-Seg ViT-B (paper) | 31.8 | 19.0 | 57.5 | 94.6 | 77.3 |
+| CAT-Seg ViT-B (ours) | 31.74 | 18.98 | 56.43 | 94.63 | 77.27 |
+| Δ | −0.06 | −0.02 | **−1.07** | +0.03 | −0.03 |
+| CAT-Seg ViT-L (paper) | 37.9 | 23.8 | 63.3 | 97.0 | 82.5 |
+| CAT-Seg ViT-L (ours) | 37.79 | 23.76 | 61.93 | 96.97 | 82.45 |
+| Δ | −0.11 | −0.04 | **−1.37** | −0.03 | −0.05 |
+
+- Four of five benchmarks match the paper to within 0.11, so our
+  A-150, PC-459, PAS-20 and PAS-20b data and CAT-Seg's evaluation
+  protocol agree with the paper's.
+- PC-59 is 1.1–1.4 low for both models. PC-459 uses the same 5,104
+  images and matches, so the images are fine; the likely cause is the
+  PC-59 label conversion in our data preparation (59-class mapping /
+  background handling). Our own PC-59 numbers are probably affected the
+  same way: compare them with this re-evaluation, not with the paper.
+- A-847 was attempted but did not run (no A-847 data in `data/eval`).
+  PAS-20b failed in the combined run and was rerun on its own
+  (`eval_*_pas20b.OU`).
+- Speed (4 × A100, sliding window): PC-459 7–8 min, PC-59 3.5–4 min,
+  A-150 2.5 min, PAS-20 / PAS-20b ~1 min each.
+
 ## Ablations
 
 ViT-B/16, 20k iterations, class softmax, clipping, post-norm VLF
-(A–H; I–O use a pre-norm VLF).
+(A–H; I–P and F use a pre-norm VLF).
 Zero-shot mIoU (%), single pass, iteration 20k (`best.pth` = `last.pth` except E, whose best COCO
 val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val mIoU, 500 images.
 
@@ -59,6 +91,12 @@ val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val 
 | N | I + 7x7 correlation embedding conv (CAT-Seg; `vlf.corr_kernel` 7) | 38.91 | 26.21 | 11.97 |  |  |  |
 | O | I + raw (not L2-normalised) F_v into the first SAM block and VLF (`clip.normalize_vision_input` false; correlation still cosine) | 39.75 | 26.35 | 12.56 |  |  |  |
 | F | O + CAT-Seg-sized VLF: width 128, 4 heads, F'_v (3x3 conv + ReLU) and F_l (linear + ReLU) projected to 128 (`vlf.guidance_dim`); 1.17 vs 1.67 s/it, 7.8 vs 9.0 GB | 39.61 | 26.11 | 12.36 |  |  |  |
+| P | O + CAT-Seg skip upsampling in the mask decoder: learned ConvTranspose2d (x2 / x4, widths 256 / 128) + 3x3 conv instead of 1x1 conv + bilinear (`decoder.skip_upsample` catseg); same speed and memory (1.67 s/it, 9.1 GB) | 40.61 | 26.97 | 12.45 |  |  |  |
+
+P has the best COCO val and A-150 of the B/16 ablations (+0.86 /
++0.62 over O, +1.06 / +0.89 over I); PC-459 is unchanged (−0.11 vs
+O). The A-150 gain is just above the ±0.5 noise level of these runs
+(one seed), so it is tested at L/14 in run 6 (run 5 + P).
 
 ### SAM bypass (eval only)
 
