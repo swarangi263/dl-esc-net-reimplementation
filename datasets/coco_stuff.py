@@ -305,13 +305,3 @@ class COCOStuffDataset(Dataset):
             "image_path": str(image_path),
             "mask_path": str(mask_path),
         }
-
-    def get_sample_info(
-        self,
-        index: int,
-    ):
-        """
-        Return paths/metadata without loading the sample.
-        """
-
-        return self.samples[index]

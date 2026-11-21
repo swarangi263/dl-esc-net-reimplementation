@@ -187,10 +187,6 @@ def main():
         visual.positional_embedding.shape[0]
     )
 
-    original_patch_tokens = (
-        original_positional_tokens - 1
-    )
-
     print()
     print("CLIP visual configuration:")
 
@@ -232,34 +228,6 @@ def main():
         "  Target patch tokens:",
         grid_h * grid_w,
     )
-
-    # ---------------------------------------------------------
-    # Dense tokens
-    # ---------------------------------------------------------
-
-    print()
-    print("Extracting dense CLIP tokens...")
-
-    with torch.no_grad():
-
-        dense = encoder.encode_image_dense(
-            images,
-            normalize=True,
-        )
-
-    print(
-        "Dense feature shape:",
-        tuple(dense.shape),
-    )
-
-    # Dense includes CLS.
-    expected_dense_tokens = (
-        1 + grid_h * grid_w
-    )
-
-    assert dense.shape[0] == args.batch_size
-
-    assert dense.shape[1] == expected_dense_tokens
 
     # ---------------------------------------------------------
     # Spatial F_v

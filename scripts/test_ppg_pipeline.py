@@ -56,7 +56,8 @@ from datasets.coco_stuff_labels import (
 )
 
 from models import (
-    ESCNetVisionLanguagePipeline,
+    ESCNetCLIPEncoder,
+    VisionLanguageCorrelation,
     PseudoPromptGenerator,
     SAMPromptEncoderBridge,
 )
@@ -206,13 +207,14 @@ def main():
     # Modules
     # ---------------------------------------------------------
 
-    clip_pipeline = ESCNetVisionLanguagePipeline(
+    encoder = ESCNetCLIPEncoder(
         model_name=args.model,
         device=device,
-        fine_tune_attention=False,
     )
 
-    clip_pipeline.eval()
+    encoder.eval()
+
+    correlation = VisionLanguageCorrelation(normalize=True)
 
     ppg = PseudoPromptGenerator(
         num_objects=args.num_objects,
@@ -223,7 +225,7 @@ def main():
     )
 
     patch_size = (
-        clip_pipeline.clip_encoder.model.visual.conv1.kernel_size[0]
+        encoder.model.visual.conv1.kernel_size[0]
     )
 
     grid = args.image_size // patch_size
@@ -266,12 +268,11 @@ def main():
 
         with torch.no_grad():
 
-            clip_out = clip_pipeline(
-                images,
-                TRAIN_CLASS_NAMES,
+            F_v = encoder.encode_image_spatial(images, normalize=True)
+            C_vl = correlation(
+                F_v,
+                encoder.encode_text(TRAIN_CLASS_NAMES, normalize=True),
             )
-
-            C_vl = clip_out["correlation"]
 
             torch.cuda.synchronize()
             start = time.perf_counter()
@@ -298,10 +299,10 @@ def main():
         B = images.shape[0]
         N = NUM_CLASSES
         K = args.num_objects
-        C = clip_out["vision_features"].shape[1]
+        C = F_v.shape[1]
 
         expected = {
-            "F_v": (clip_out["vision_features"], (B, C, grid, grid)),
+            "F_v": (F_v, (B, C, grid, grid)),
             "C_v&l": (C_vl, (B, N, grid, grid)),
             "points": (ppg_out["points"], (B, N, K, 2)),
             "point_labels": (ppg_out["point_labels"], (B, N, K)),

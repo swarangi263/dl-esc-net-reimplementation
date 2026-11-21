@@ -298,12 +298,6 @@ RAW_TO_TRAIN_ID = {
 }
 
 
-TRAIN_TO_RAW_ID = {
-    train_id: raw_id
-    for raw_id, train_id in RAW_TO_TRAIN_ID.items()
-}
-
-
 # ---------------------------------------------------------------------
 # Fast lookup table.
 #
@@ -372,15 +366,3 @@ def remap_mask(
     remapped = lut[mask]
 
     return remapped
-
-
-def get_class_names():
-    """
-    Return the 171 ESC-Net / COCO-Stuff training class names.
-    """
-
-    return list(TRAIN_CLASS_NAMES)
-
-
-def get_num_classes():
-    return NUM_CLASSES

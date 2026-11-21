@@ -85,16 +85,14 @@ class ESCNetCLIPEncoder(nn.Module):
         Template used to convert semantic class names into text prompts.
 
     fine_tune_attention : bool
-        If True:
-            freeze all CLIP parameters first, then enable gradients
-            for attention-related parameters.
-
-        ESC-Net reports fine-tuning the attention layers of CLIP's
-        image and text encoders.
+        Fine-tune the attention layers of CLIP's image and text
+        encoders (paper Sec. 4.3), as CAT-Seg does: Q and V projection
+        weights only (see enable_attention_finetuning).
 
     dense_last_layer : bool
         Run the last vision block on the value path only (CAT-Seg dense
-        CLIP, see _value_path_block). False = the standard block.
+        CLIP, see _value_path_block). ESC-Net always uses True; False =
+        the standard block, for the plain-CLIP scripts.
 
     Notes
     -----
@@ -111,13 +109,11 @@ class ESCNetCLIPEncoder(nn.Module):
         device: str = "cpu",
         prompt_template: str = DEFAULT_PROMPT_TEMPLATE,
         fine_tune_attention: bool = False,
-        fine_tune_policy: str = "all_attn",
         dense_last_layer: bool = False,
     ):
         super().__init__()
 
         self.model_name = model_name
-        self.device_name = str(device)
         self.prompt_template = prompt_template
         self.dense_last_layer = dense_last_layer
 
@@ -125,7 +121,7 @@ class ESCNetCLIPEncoder(nn.Module):
         # Load OpenAI CLIP
         # -------------------------------------------------------------
 
-        self.model, self.preprocess = clip.load(
+        self.model, _ = clip.load(
             model_name,
             device=device,
             jit=False,
@@ -141,7 +137,7 @@ class ESCNetCLIPEncoder(nn.Module):
         # -------------------------------------------------------------
 
         if fine_tune_attention:
-            self.enable_attention_finetuning(policy=fine_tune_policy)
+            self.enable_attention_finetuning()
 
     # -----------------------------------------------------------------
     # Prompt construction
@@ -396,34 +392,6 @@ class ESCNetCLIPEncoder(nn.Module):
             dtype=dtype,
         )
 
-
-    # -----------------------------------------------------------------
-    # Dense CLIP vision encoding
-    # -----------------------------------------------------------------
-
-    def encode_image_dense(
-        self,
-        images: torch.Tensor,
-        normalize: bool = False,
-    ) -> torch.Tensor:
-        """
-        Run the OpenAI CLIP ViT while retaining ALL ViT tokens.
-
-        See _encode_image_tokens for details.
-
-        Returns
-        -------
-        dense_features : Tensor
-            [B, 1 + Hf*Wf, C]
-        """
-
-        dense_features, _ = self._encode_image_tokens(
-            images,
-            normalize=normalize,
-            intermediate_layers=(),
-        )
-
-        return dense_features
 
     def _encode_image_tokens(
         self,
@@ -778,7 +746,7 @@ class ESCNetCLIPEncoder(nn.Module):
             F_v = [B, 512, 21, 21]
         """
 
-        dense_features = self.encode_image_dense(
+        dense_features, _ = self._encode_image_tokens(
             images,
             normalize=normalize,
         )
@@ -860,52 +828,20 @@ class ESCNetCLIPEncoder(nn.Module):
         for parameter in self.model.parameters():
             parameter.requires_grad = False
 
-    def enable_attention_finetuning(self,policy: str = "all_attn",):
+    def enable_attention_finetuning(self):
         """
-        Configure CLIP fine-tuning.
+        [CAT-Seg CLIP_FINETUNE "attention", cat_seg_model.py] Train
+        only the Q and V projection weights of every attention layer in
+        the image and text encoders. K, the attention biases, out_proj
+        and the positional embeddings stay frozen. (Fine-tuning all
+        attention parameters: ablations A-H, runs 1-3.)
 
-        Policies
-        --------
-        all_attn:
-            Original ESC-Net reimplementation behaviour.
-            Unfreezes all parameters belonging to CLIP attention modules.
-
-        catseg_qv:
-            CAT-Seg CLIP_FINETUNE "attention" (cat_seg_model.py): train
-            only the Q and V projection weights of every attention
-            layer in the image and text encoders. K, the attention
-            biases, out_proj and the positional embeddings stay frozen.
-
-        Notes
-        -----
-        OpenAI CLIP uses torch.nn.MultiheadAttention, where Q/K/V
-        weights are packed into attn.in_proj_weight. CAT-Seg's separate
-        q_proj / v_proj weights are emulated by masking the K rows of
-        the gradient.
+        OpenAI CLIP packs Q/K/V into attn.in_proj_weight, so CAT-Seg's
+        separate q_proj / v_proj weights are emulated by masking the K
+        rows of the gradient.
         """
 
         self.freeze_all()
-
-        if policy == "all_attn":
-
-            trainable_names = []
-
-            for name, parameter in self.model.named_parameters():
-                if ".attn." in name:
-                    parameter.requires_grad = True
-                    trainable_names.append(name)
-
-            if len(trainable_names) == 0:
-                raise RuntimeError(
-                    "No CLIP attention parameters were found."
-                )
-
-            return
-
-        if policy != "catseg_qv":
-            raise ValueError(
-                f"Unknown CLIP fine-tuning policy: {policy}"
-            )
 
         trainable_names = []
 
