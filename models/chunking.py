@@ -52,7 +52,7 @@ def run_class_chunks(
     for start in range(0, num_classes, chunk_size):
 
         args = (
-            *(t[:, start:start + chunk_size] for t in per_class),
+            *(t[:, start : start + chunk_size] for t in per_class),
             *shared,
         )
 

@@ -1,46 +1,19 @@
 """
-SAM prompt encoder bridge for ESC-Net.
+SAM prompt encoder (paper Sec. 3.3, last paragraph): PPG points and
+masks -> sparse prompts P_sparse and dense prompts P_dense.
 
-Paper:
-    Section 3.3 (last paragraph) - pseudo points and pseudo masks are
-    embedded by SAM's prompt encoder into sparse prompt features
-    P^n_sparse and dense prompt features P^n_dense.
+SAM's PromptEncoder is rebuilt for the CLIP feature grid (21x21 for
+ViT-B/16, 24x24 for ViT-L/14 at 336) instead of SAM's 64x64; none of
+its pretrained weights depend on the grid, so they load with
+strict=True.
 
-SAM's prompt encoder was built for a 1024 x 1024 image and a 64 x 64
-image embedding. ESC-Net feeds it CLIP features instead, so we build
-the same PromptEncoder for the CLIP feature grid:
+SAM conventions: points (x, y) in input-image pixels; labels 1 =
+foreground, -1 = "not a point"; masks are logits at 4x the grid.
 
-    ViT-B/16 @ 336:  image 336 x 336, feature grid 21 x 21
-    ViT-L/14 @ 336:  image 336 x 336, feature grid 24 x 24
-
-and then load SAM's pretrained prompt-encoder weights. None of those
-weights depend on the grid size:
-
-    pe_layer.positional_encoding_gaussian_matrix   [2, 128]
-    point_embeddings.{0..3}.weight                 [1, 256]
-    not_a_point_embed.weight                       [1, 256]
-    mask_downscaling.*                             conv / LayerNorm2d
-    no_mask_embed.weight                           [1, 256]
-
-so they load with strict=True.
-
-Prompt conventions (from segment_anything):
-
-    points  : (x, y) pixel coordinates in input-image space
-    labels  : 1 foreground, 0 background, -1 "not a point" (padding)
-    masks   : low-resolution mask LOGITS at 4x the feature grid
-              (SAM was trained with its own previous-prediction logits)
-
-Outputs:
-
-    P_sparse : [B, Nc, K+1, 256]
-               K point tokens + 1 padding token that SAM appends when
-               no box prompt is given.
-
-    P_dense  : [B, Nc, 256, H, W]
-
-    dense_pe : [1, 256, H, W] positional encoding of the image grid,
-               needed later by the SAM transformer block.
+    P_sparse  [B, Nc, K+1, 256]  K points + the padding token SAM adds
+                                 when there is no box
+    P_dense   [B, Nc, 256, H, W]
+    dense_pe  [1, 256, H, W]     positional encoding of the grid
 """
 
 from typing import Dict, Optional, Sequence, Tuple, Union
@@ -49,16 +22,13 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 SAM_PROMPT_EMBED_DIM = 256
 SAM_MASK_IN_CHANS = 16
 
 SAM_CHECKPOINT_PREFIX = "prompt_encoder."
 
 
-def _as_hw(
-    size: Union[int, Sequence[int]],
-) -> Tuple[int, int]:
+def _as_hw(size: Union[int, Sequence[int]]) -> Tuple[int, int]:
 
     if isinstance(size, int):
         return (size, size)
@@ -69,46 +39,30 @@ def _as_hw(
 SAMCheckpoint = Union[str, Dict[str, torch.Tensor]]
 
 
-def load_sam_checkpoint(
-    checkpoint: SAMCheckpoint,
-) -> Dict[str, torch.Tensor]:
+def load_sam_checkpoint(checkpoint: SAMCheckpoint) -> Dict[str, torch.Tensor]:
     """
-    Return the state dict of an official SAM checkpoint.
-
-    Accepts a path (loaded to CPU) or an already-loaded state dict, so
-    the ~375 MB file is read only once when several modules (prompt
-    encoder, SAM transformer blocks) take weights from it.
+    State dict of a SAM checkpoint, from a path or an already-loaded
+    dict, so the ~375 MB file is read only once.
     """
 
     if isinstance(checkpoint, dict):
         return checkpoint
 
-    return torch.load(
-        checkpoint,
-        map_location="cpu",
-        weights_only=True,
-    )
+    return torch.load(checkpoint, map_location="cpu", weights_only=True)
 
 
 def load_sam_submodule_weights(
-    module: nn.Module,
-    checkpoint: SAMCheckpoint,
-    prefix: str,
+    module: nn.Module, checkpoint: SAMCheckpoint, prefix: str
 ) -> int:
     """
-    Load every checkpoint tensor whose key starts with ``prefix`` into
-    ``module`` (prefix stripped), with strict=True.
-
-    Returns
-    -------
-    num_tensors : int
-        Number of tensors loaded.
+    Load the checkpoint tensors under ``prefix`` into ``module``
+    (strict); returns how many were loaded.
     """
 
     state_dict = load_sam_checkpoint(checkpoint)
 
     sub_state = {
-        key[len(prefix):]: value
+        key[len(prefix) :]: value
         for key, value in state_dict.items()
         if key.startswith(prefix)
     }
@@ -119,58 +73,29 @@ def load_sam_submodule_weights(
             "Is this an official SAM checkpoint?"
         )
 
-    module.load_state_dict(
-        sub_state,
-        strict=True,
-    )
+    module.load_state_dict(sub_state, strict=True)
 
     return len(sub_state)
 
 
 def load_sam_prompt_encoder_weights(
-    prompt_encoder: nn.Module,
-    checkpoint: SAMCheckpoint,
+    prompt_encoder: nn.Module, checkpoint: SAMCheckpoint
 ) -> int:
-    """
-    Load the prompt-encoder part of an official SAM checkpoint
-    (e.g. sam_vit_b_01ec64.pth) into ``prompt_encoder``.
-
-    Only keys starting with "prompt_encoder." are used; the SAM image
-    encoder and mask decoder weights are ignored here.
-
-    Returns
-    -------
-    num_tensors : int
-        Number of tensors loaded.
-    """
+    """The "prompt_encoder." part of a SAM checkpoint; returns the count."""
 
     return load_sam_submodule_weights(
-        prompt_encoder,
-        checkpoint,
-        SAM_CHECKPOINT_PREFIX,
+        prompt_encoder, checkpoint, SAM_CHECKPOINT_PREFIX
     )
 
 
 class SAMPromptEncoderBridge(nn.Module):
     """
-    Embed PPG pseudo prompts with SAM's (pretrained) prompt encoder.
-
-    Parameters
-    ----------
-    feature_size : int or (int, int)
-        CLIP feature grid (H, W), e.g. 21 for ViT-B/16 @ 336.
-
-    image_size : int or (int, int)
-        Network input size; PPG points are expressed in this frame.
-
-    checkpoint : str or state dict, optional
-        Official SAM checkpoint (path or loaded state dict). If None,
-        the prompt encoder keeps its random initialization (useful only
-        for shape tests).
-
-    mask_logit_eps : float
-        Probabilities are clamped to [eps, 1-eps] before the logit
-        transform. Background becomes logit(eps), about -9.2 for 1e-4.
+    feature_size    CLIP feature grid (H, W).
+    image_size      input size; the frame of the PPG points.
+    checkpoint      SAM checkpoint (path or state dict); None = random
+                    init.
+    mask_logit_eps  probabilities are clamped to [eps, 1 - eps] before
+                    the logit (background ~ -9.2 for 1e-4).
     """
 
     def __init__(
@@ -184,8 +109,7 @@ class SAMPromptEncoderBridge(nn.Module):
     ):
         super().__init__()
 
-        # Imported here so that `import models` does not require
-        # segment_anything for the CLIP-only parts of the code base.
+        # Imported here so `import models` works without segment_anything.
         from segment_anything.modeling import PromptEncoder
 
         self.feature_size = _as_hw(feature_size)
@@ -203,51 +127,25 @@ class SAMPromptEncoderBridge(nn.Module):
 
         if checkpoint is not None:
             self.num_loaded_tensors = load_sam_prompt_encoder_weights(
-                self.prompt_encoder,
-                checkpoint,
+                self.prompt_encoder, checkpoint
             )
 
     @property
     def mask_input_size(self) -> Tuple[int, int]:
         return tuple(self.prompt_encoder.mask_input_size)
 
-    # -----------------------------------------------------------------
-    # Mask prompt
-    # -----------------------------------------------------------------
-
-    def masks_to_logits(
-        self,
-        masks: torch.Tensor,
-    ) -> torch.Tensor:
+    def masks_to_logits(self, masks: torch.Tensor) -> torch.Tensor:
         """
-        Merge the K region masks of each class and convert them to the
-        mask-logit format SAM expects.
-
-        SAM accepts ONE dense mask per prompt set, so the K regions are
-        summed. PPG regions are disjoint, so the sum is the class
-        probability map restricted to the foreground (Figure 3 (e)).
-
-        Parameters
-        ----------
-        masks : Tensor
-            [B, Nc, K, H, W] region probabilities from PPG.
-
-        Returns
-        -------
-        mask_logits : Tensor
-            [B*Nc, 1, 4H, 4W]
+        [B, Nc, K, H, W] region probabilities -> [B*Nc, 1, 4H, 4W]
+        logits. SAM takes one mask per prompt set, so the K disjoint
+        regions are summed (the class probability on its foreground).
         """
 
         batch_size, num_classes, _, height, width = masks.shape
 
         merged = masks.sum(dim=2).clamp(0.0, 1.0)
 
-        merged = merged.reshape(
-            batch_size * num_classes,
-            1,
-            height,
-            width,
-        )
+        merged = merged.reshape(batch_size * num_classes, 1, height, width)
 
         merged = F.interpolate(
             merged,
@@ -256,14 +154,7 @@ class SAMPromptEncoderBridge(nn.Module):
             align_corners=False,
         )
 
-        return torch.logit(
-            merged,
-            eps=self.mask_logit_eps,
-        )
-
-    # -----------------------------------------------------------------
-    # Forward
-    # -----------------------------------------------------------------
+        return torch.logit(merged, eps=self.mask_logit_eps)
 
     def forward(
         self,
@@ -272,16 +163,8 @@ class SAMPromptEncoderBridge(nn.Module):
         masks: torch.Tensor,
     ) -> Dict[str, torch.Tensor]:
         """
-        Parameters
-        ----------
-        points : Tensor
-            [B, Nc, K, 2] PPG points, (x, y) in input-image pixels.
-
-        point_labels : Tensor
-            [B, Nc, K] with 1 = valid, -1 = no point.
-
-        masks : Tensor
-            [B, Nc, K, H, W] PPG region probabilities.
+        PPG outputs: points [B, Nc, K, 2], point_labels [B, Nc, K],
+        masks [B, Nc, K, H, W].
 
         Returns
         -------
@@ -303,56 +186,36 @@ class SAMPromptEncoderBridge(nn.Module):
             )
 
         flat_points = points.reshape(
-            batch_size * num_classes,
-            num_objects,
-            2,
+            batch_size * num_classes, num_objects, 2
         ).float()
 
         flat_labels = point_labels.reshape(
-            batch_size * num_classes,
-            num_objects,
+            batch_size * num_classes, num_objects
         ).int()
 
-        mask_logits = self.masks_to_logits(
-            masks.float()
-        )
+        mask_logits = self.masks_to_logits(masks.float())
 
         sparse, dense = self.prompt_encoder(
-            points=(flat_points, flat_labels),
-            boxes=None,
-            masks=mask_logits,
+            points=(flat_points, flat_labels), boxes=None, masks=mask_logits
         )
 
-        # -------------------------------------------------------------
-        # Classes with no candidate region at all get SAM's learned
-        # "no mask" embedding instead of an all-background mask.
-        # -------------------------------------------------------------
-
-        has_prompt = (
-            flat_labels == 1
-        ).any(dim=1)
+        # Classes with no region get SAM's learned "no mask" embedding
+        # instead of an all-background mask.
+        has_prompt = (flat_labels == 1).any(dim=1)
 
         no_mask = self.prompt_encoder.no_mask_embed.weight.reshape(
-            1, -1, 1, 1,
+            1, -1, 1, 1
         ).expand_as(dense)
 
-        dense = torch.where(
-            has_prompt.view(-1, 1, 1, 1),
-            dense,
-            no_mask,
-        )
+        dense = torch.where(has_prompt.view(-1, 1, 1, 1), dense, no_mask)
 
         embed_dim = sparse.shape[-1]
 
         return {
-            "sparse": sparse.view(
-                batch_size, num_classes, -1, embed_dim,
-            ),
+            "sparse": sparse.view(batch_size, num_classes, -1, embed_dim),
             "dense": dense.view(
-                batch_size, num_classes, embed_dim, height, width,
+                batch_size, num_classes, embed_dim, height, width
             ),
             "dense_pe": self.prompt_encoder.get_dense_pe(),
-            "has_prompt": has_prompt.view(
-                batch_size, num_classes,
-            ),
+            "has_prompt": has_prompt.view(batch_size, num_classes),
         }

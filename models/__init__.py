@@ -7,7 +7,6 @@ from .vlf import VisionLanguageFusion
 from .mask_decoder import MaskDecoder
 from .escnet import ESCNet
 
-
 __all__ = [
     "ESCNetCLIPEncoder",
     "VisionLanguageCorrelation",

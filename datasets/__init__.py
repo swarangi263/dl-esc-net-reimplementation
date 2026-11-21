@@ -1,14 +1,6 @@
 from .coco_stuff import COCOStuffDataset
-from .transforms import (
-    ESCNetTransform,
-    build_transform,
-)
-from .build import (
-    build_coco_stuff_dataset,
-    build_dataloader,
-    build_dataloaders,
-)
-
+from .transforms import ESCNetTransform, build_transform
+from .build import build_coco_stuff_dataset, build_dataloader
 
 __all__ = [
     "COCOStuffDataset",
@@ -16,5 +8,4 @@ __all__ = [
     "build_transform",
     "build_coco_stuff_dataset",
     "build_dataloader",
-    "build_dataloaders",
 ]

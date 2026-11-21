@@ -16,14 +16,14 @@ runs 3–5 use ViT-L/14@336px.
 | Ours: pilot (class softmax, no clipping, ViT-L/14, pre-norm VLF, Q/V tuning; stopped at 24.7k of 80k, `best.pth` = 20k) | single pass | 28.07 | 15.27 |  |  |  |
 | Ours: run 4 (class softmax, clipping, ViT-L/14@336px, dense last layer, pre-norm VLF, Q/V tuning, VLF width 384, `best.pth` = 65k) | single pass | 33.26 | 16.86 | 57.83 | **97.03** | 79.77 |
 | Ours: run 4 (same checkpoint) | sliding window | **34.23** | **17.48** | **58.82** | 96.67 | **79.93** |
-| Ours: run 5 (run 4 + raw F_v, `best.pth` = 80k) | single pass | 33.35 | 16.92 | pending | pending | pending |
+| Ours: run 5 (run 4 + raw F_v, `best.pth` = 80k) | single pass | 33.35 | 16.92 | 57.92 | 96.88 | 78.95 |
 
 Runs 1–3 use a post-norm VLF (`x = norm(x + attn(x))`), the
 standard CLIP last layer (no dense features), fine-tune all CLIP
 attention parameters and run the VLF at the CLIP width (768).
-Run 4 uses the current `configs/escnet.yaml`: dense CLIP last layer,
-pre-norm VLF, CLIP Q/V weights only and `vlf.dim` 384 (~454M
-parameters, paper 451.3M). Its best COCO-Stuff val mIoU is 47.93.
+Run 4 uses a dense CLIP last layer, pre-norm VLF, CLIP Q/V weights
+only, `vlf.dim` 384 (~454M parameters, paper 451.3M) and L2-normalised
+F_v into the SAM blocks and VLF. Its best COCO-Stuff val mIoU is 47.93.
 Sliding window (CAT-Seg's protocol, used by both papers) adds about
 1 point on A-150 and PC-59 and 0.6 on PC-459, as for run 1; the
 remaining gap to ESC-Net is 7.6 (A-150), 9.5 (PC-459) and 6.8 (PC-59).
@@ -31,10 +31,11 @@ remaining gap to ESC-Net is 7.6 (A-150), 9.5 (PC-459) and 6.8 (PC-59).
 Run 5 is run 4 with raw (not L2-normalised) F_v into the first SAM
 block and VLF (ablation O; `clip.normalize_vision_input` false, the
 current `configs/escnet.yaml`). It matches run 4: COCO val 47.91 (best
-at 80k, flat at 47.6–47.9 from 50k) vs 47.93, A-150 +0.09, PC-459
-+0.06 single pass. As at B/16 (O: +0.27 A-150), raw F_v makes no
-difference, so run 5 was not evaluated with the sliding window; run 4's
-sliding-window numbers stand as the main result. Training: one 43 h job,
+at 80k, flat at 47.6–47.9 from 50k) vs 47.93; single pass vs run 4:
+A-150 +0.09, PC-459 +0.06, PC-59 +0.09, PAS-20 −0.15, PAS-20b −0.82.
+All but PAS-20b are within noise. As at B/16 (O: +0.27 A-150), raw F_v
+makes no difference, so run 5 was not evaluated with the sliding
+window; run 4's sliding-window numbers stand as the main result. Training: one 43 h job,
 1.87 s/it, 14.4 GB. Logs:
 `logs/run5-vitL14-336px-softmaxClass-clip-vlf384-rawfv-batch4/`.
 

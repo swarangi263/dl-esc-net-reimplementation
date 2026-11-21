@@ -44,14 +44,8 @@ import torch.nn.functional as F
 from models.clip_encoder import DEFAULT_PROMPT_TEMPLATE, ESCNetCLIPEncoder
 from models.correlation import VisionLanguageCorrelation
 from models.ppg import PseudoPromptGenerator
-from models.sam_prompt import (
-    SAMPromptEncoderBridge,
-    load_sam_checkpoint,
-)
-from models.sam_block import (
-    SAMBlock,
-    SAM_NUM_PRETRAINED_LAYERS,
-)
+from models.sam_prompt import SAMPromptEncoderBridge, load_sam_checkpoint
+from models.sam_block import SAMBlock, SAM_NUM_PRETRAINED_LAYERS
 from models.vlf import (
     VisionLanguageFusion,
     DEFAULT_WINDOW_SIZE,
@@ -65,16 +59,15 @@ from models.mask_decoder import (
     default_skip_layers,
 )
 
-
 # Options removed after their ablations (see docs/RESULTS.md), with the
 # only value the code still implements. Configs of older runs that set
 # another value would build a different model, so they are rejected.
 REMOVED_OPTIONS = {
-    ("clip", "fine_tune_policy"): "catseg_qv",   # all_attn: A-H, runs 1-3
-    ("clip", "dense_last_layer"): True,          # false: A-F, runs 1-3
-    ("ppg", "softmax_dim"): "class",             # spatial: J, run 2
-    ("vlf", "corr_kernel"): 1,                   # 7: N
-    ("vlf", "guidance_dim"): None,               # 128: F
+    ("clip", "fine_tune_policy"): "catseg_qv",  # all_attn: A-H, runs 1-3
+    ("clip", "dense_last_layer"): True,  # false: A-F, runs 1-3
+    ("ppg", "softmax_dim"): "class",  # spatial: J, run 2
+    ("vlf", "corr_kernel"): 1,  # 7: N
+    ("vlf", "guidance_dim"): None,  # 128: F
 }
 
 
@@ -164,16 +157,12 @@ class ESCNet(nn.Module):
             raise ValueError("num_blocks must be >= 1.")
 
         if sam_pretrained and sam_checkpoint is None:
-            raise ValueError(
-                "sam_pretrained=True needs a sam_checkpoint."
-            )
+            raise ValueError("sam_pretrained=True needs a sam_checkpoint.")
 
         self.image_size = image_size
         self.num_blocks = num_blocks
 
-        # -------------------------------------------------------------
         # CLIP (Sec. 3.1, 3.2)
-        # -------------------------------------------------------------
 
         self.clip_encoder = ESCNetCLIPEncoder(
             model_name=clip_model,
@@ -221,19 +210,13 @@ class ESCNet(nn.Module):
         self.sam_per_class_vlf = sam_per_class_vlf
         self.grid_size = image_size // patch_size
 
-        # -------------------------------------------------------------
         # SAM checkpoint, read once
-        # -------------------------------------------------------------
 
         sam_state = (
-            load_sam_checkpoint(sam_checkpoint)
-            if sam_pretrained
-            else None
+            load_sam_checkpoint(sam_checkpoint) if sam_pretrained else None
         )
 
-        # -------------------------------------------------------------
         # PPG + SAM prompt encoder (Sec. 3.3), shared by all blocks
-        # -------------------------------------------------------------
 
         self.ppg = PseudoPromptGenerator(
             num_objects=num_objects,
@@ -250,35 +233,37 @@ class ESCNet(nn.Module):
             mask_logit_eps=mask_logit_eps,
         )
 
-        # -------------------------------------------------------------
         # N ESC blocks: SAM block (3.4) + VLF (3.5)
-        # -------------------------------------------------------------
 
-        self.sam_blocks = nn.ModuleList([
-            SAMBlock(
-                vision_dim=dim,
-                sam_layer_index=i % SAM_NUM_PRETRAINED_LAYERS,
-                checkpoint=sam_state,
-                class_chunk_size=class_chunk_size,
-                checkpoint_chunks=checkpoint_chunks,
-            )
-            for i in range(num_blocks)
-        ])
+        self.sam_blocks = nn.ModuleList(
+            [
+                SAMBlock(
+                    vision_dim=dim,
+                    sam_layer_index=i % SAM_NUM_PRETRAINED_LAYERS,
+                    checkpoint=sam_state,
+                    class_chunk_size=class_chunk_size,
+                    checkpoint_chunks=checkpoint_chunks,
+                )
+                for i in range(num_blocks)
+            ]
+        )
 
-        self.vlf_blocks = nn.ModuleList([
-            VisionLanguageFusion(
-                dim=vlf_dim,
-                vision_dim=dim,
-                text_dim=dim,
-                num_heads=vlf_dim // vlf_head_dim,
-                window_size=vlf_window_size,
-                shift=vlf_shift_every_other_block and (i % 2 == 1),
-                mlp_ratio=vlf_mlp_ratio,
-                class_chunk_size=class_chunk_size,
-                checkpoint_chunks=checkpoint_chunks,
-            )
-            for i in range(num_blocks)
-        ])
+        self.vlf_blocks = nn.ModuleList(
+            [
+                VisionLanguageFusion(
+                    dim=vlf_dim,
+                    vision_dim=dim,
+                    text_dim=dim,
+                    num_heads=vlf_dim // vlf_head_dim,
+                    window_size=vlf_window_size,
+                    shift=vlf_shift_every_other_block and (i % 2 == 1),
+                    mlp_ratio=vlf_mlp_ratio,
+                    class_chunk_size=class_chunk_size,
+                    checkpoint_chunks=checkpoint_chunks,
+                )
+                for i in range(num_blocks)
+            ]
+        )
 
         self.correlation_heads = nn.ModuleList()
 
@@ -293,9 +278,7 @@ class ESCNet(nn.Module):
 
         del sam_state
 
-        # -------------------------------------------------------------
         # Mask decoder (3.6)
-        # -------------------------------------------------------------
 
         self.skip_layers = tuple(
             default_skip_layers(self.clip_encoder.num_vision_layers)
@@ -315,16 +298,11 @@ class ESCNet(nn.Module):
 
         self.to(self.clip_encoder.device)
 
-    # -----------------------------------------------------------------
     # Construction from configs/escnet.yaml
-    # -----------------------------------------------------------------
 
     @classmethod
     def from_config(
-        cls,
-        config: Dict,
-        device: str = "cuda",
-        **overrides,
+        cls, config: Dict, device: str = "cuda", **overrides
     ) -> "ESCNet":
         """
         Build ESC-Net from the parsed configs/escnet.yaml dict.
@@ -343,13 +321,13 @@ class ESCNet(nn.Module):
             clip_model=config["clip"]["backbone"],
             image_size=config["data"]["image_size"],
             fine_tune_attention=config["clip"].get(
-                "fine_tune_attention", True,
+                "fine_tune_attention", True
             ),
             clip_prompt_template=config["clip"].get(
-                "prompt_template", DEFAULT_PROMPT_TEMPLATE,
+                "prompt_template", DEFAULT_PROMPT_TEMPLATE
             ),
             clip_normalize_vision_input=config["clip"].get(
-                "normalize_vision_input", True,
+                "normalize_vision_input", True
             ),
             sam_checkpoint=sam.get("checkpoint"),
             sam_pretrained=sam_block.get("pretrained", True),
@@ -367,7 +345,7 @@ class ESCNet(nn.Module):
             vlf_head_dim=vlf.get("head_dim", DEFAULT_HEAD_DIM),
             vlf_mlp_ratio=vlf.get("mlp_ratio", DEFAULT_MLP_RATIO),
             vlf_shift_every_other_block=vlf.get(
-                "shift_every_other_block", True,
+                "shift_every_other_block", True
             ),
             decoder_dims=tuple(
                 decoder.get("decoder_dims", DEFAULT_DECODER_DIMS)
@@ -381,14 +359,10 @@ class ESCNet(nn.Module):
 
         return cls(device=device, **kwargs)
 
-    # -----------------------------------------------------------------
     # Stages (exposed separately so each can be tested on its own)
-    # -----------------------------------------------------------------
 
     def encode(
-        self,
-        images: torch.Tensor,
-        class_names: Sequence[str],
+        self, images: torch.Tensor, class_names: Sequence[str]
     ) -> Dict[str, object]:
         """
         CLIP + Eq. (1).
@@ -410,10 +384,7 @@ class ESCNet(nn.Module):
             normalize=self.normalize_vision_input,
         )
 
-        F_l = self.clip_encoder.encode_text(
-            class_names,
-            normalize=True,
-        )
+        F_l = self.clip_encoder.encode_text(class_names, normalize=True)
 
         C_vl = self.correlation(F_v, F_l)
 
@@ -448,22 +419,20 @@ class ESCNet(nn.Module):
         ppg_out = self.ppg(correlation)
 
         prompts = self.prompt_encoder(
-            ppg_out["points"],
-            ppg_out["point_labels"],
-            ppg_out["masks"],
+            ppg_out["points"], ppg_out["point_labels"], ppg_out["masks"]
         )
 
         # VLF image input: F'_v, or one map per class (per_class_vlf)
         vlf_vision = None
 
         if self.sam_per_class_vlf:
-            refined_vision, vlf_vision = (
-                self.sam_blocks[index].forward_per_class(
-                    vision_features,
-                    prompts["sparse"],
-                    prompts["dense"],
-                    prompts["dense_pe"],
-                )
+            refined_vision, vlf_vision = self.sam_blocks[
+                index
+            ].forward_per_class(
+                vision_features,
+                prompts["sparse"],
+                prompts["dense"],
+                prompts["dense_pe"],
             )
         else:
             refined_vision = self.sam_blocks[index](
@@ -483,22 +452,18 @@ class ESCNet(nn.Module):
         }
 
         embedding = self.vlf_blocks[index](
-            correlation,
-            vlf_vision,
-            text_features,
+            correlation, vlf_vision, text_features
         )
 
         next_correlation = None
 
         if index < len(self.correlation_heads):
 
-            batch_size, num_classes, channels, height, width = (
-                embedding.shape
-            )
+            batch_size, num_classes, channels, height, width = embedding.shape
 
             delta = self.correlation_heads[index](
                 embedding.reshape(
-                    batch_size * num_classes, channels, height, width,
+                    batch_size * num_classes, channels, height, width
                 )
             ).view(batch_size, num_classes, height, width)
 
@@ -509,14 +474,10 @@ class ESCNet(nn.Module):
 
         return out
 
-    # -----------------------------------------------------------------
     # Forward
-    # -----------------------------------------------------------------
 
     def forward(
-        self,
-        images: torch.Tensor,
-        class_names: Sequence[str],
+        self, images: torch.Tensor, class_names: Sequence[str]
     ) -> Dict[str, object]:
         """
         Parameters
@@ -562,10 +523,7 @@ class ESCNet(nn.Module):
 
         logits = self.decoder(embedding, encoded["skips"])
 
-        return {
-            "logits": logits,
-            "correlations": correlations,
-        }
+        return {"logits": logits, "correlations": correlations}
 
     @torch.no_grad()
     def predict(
@@ -587,17 +545,12 @@ class ESCNet(nn.Module):
         )
 
         logits = F.interpolate(
-            logits,
-            size=output_size,
-            mode="bilinear",
-            align_corners=False,
+            logits, size=output_size, mode="bilinear", align_corners=False
         )
 
         return logits.argmax(dim=1)
 
-    # -----------------------------------------------------------------
     # Optimizer parameter groups (paper Sec. 4.3)
-    # -----------------------------------------------------------------
 
     def pretrained_parameters(self) -> List[nn.Parameter]:
         """
@@ -605,10 +558,7 @@ class ESCNet(nn.Module):
         CLIP attention layers, SAM prompt encoder, SAM two-way blocks.
         """
 
-        params = [
-            p for p in self.clip_encoder.parameters()
-            if p.requires_grad
-        ]
+        params = [p for p in self.clip_encoder.parameters() if p.requires_grad]
 
         params += list(self.prompt_encoder.parameters())
 
@@ -618,9 +568,7 @@ class ESCNet(nn.Module):
         return params
 
     def parameter_groups(
-        self,
-        lr_pretrained: float = 2e-6,
-        lr_new: float = 2e-4,
+        self, lr_pretrained: float = 2e-6, lr_new: float = 2e-4
     ) -> List[Dict[str, object]]:
         """
         AdamW parameter groups: 2e-6 for CLIP + SAM, 2e-4 for the rest
@@ -631,7 +579,8 @@ class ESCNet(nn.Module):
         pretrained_ids = {id(p) for p in pretrained}
 
         new = [
-            p for p in self.parameters()
+            p
+            for p in self.parameters()
             if p.requires_grad and id(p) not in pretrained_ids
         ]
 

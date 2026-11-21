@@ -1,20 +1,12 @@
 """
-CLIP encoder utilities for ESC-Net.
+CLIP image and text encoders for ESC-Net (paper Sec. 3.1, 3.2), on
+OpenAI's CLIP implementation.
 
-This module uses OpenAI's original CLIP implementation.
+    F_v  spatial image feature [B, C, Hf, Wf] (patch tokens, CLS dropped)
+    F_l  text feature [Nc, C], one prompt per class
 
-ESC-Net uses:
-    - CLIP vision encoder
-    - CLIP language encoder
-    - image-text cosine correlation
-
-This first implementation provides:
-    1. CLIP model loading
-    2. ESC-Net class-prompt construction
-    3. CLIP text encoding
-    4. CLIP attention-layer trainability configuration
-
-Spatial image feature extraction will be added next.
+[not in paper, CAT-Seg] the last vision block runs on the value path
+only (dense CLIP) and only the attention Q/V weights are fine-tuned.
 """
 
 from typing import List, Sequence
@@ -25,19 +17,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import math
 
-
-
-# ---------------------------------------------------------------------
-# Prompt template
-#
-# Figure 2 of ESC-Net illustrates inputs such as:
-#
-#     "A photo of a {person}"
-#     "A photo of a {bicycle}"
-#     "A photo of a {road}"
-#
-# ---------------------------------------------------------------------
-
+# Prompt as in the paper's Fig. 2 ("A photo of a {person}").
 DEFAULT_PROMPT_TEMPLATE = "A photo of a {}"
 
 
@@ -56,8 +36,8 @@ def _value_path_block(block, x: torch.Tensor) -> torch.Tensor:
 
     v = F.linear(
         block.ln_1(x),
-        attn.in_proj_weight[2 * width:],
-        attn.in_proj_bias[2 * width:],
+        attn.in_proj_weight[2 * width :],
+        attn.in_proj_bias[2 * width :],
     )
 
     v = attn.out_proj(v) + x[:1]
@@ -67,22 +47,15 @@ def _value_path_block(block, x: torch.Tensor) -> torch.Tensor:
 
 class ESCNetCLIPEncoder(nn.Module):
     """
-    OpenAI CLIP encoder wrapper for ESC-Net.
+    OpenAI CLIP wrapper.
 
     Parameters
     ----------
     model_name : str
-        OpenAI CLIP model name.
-
-        Examples:
-            "ViT-B/16"
-            "ViT-L/14"
-
-    device : str or torch.device
-        Device on which the CLIP model is loaded.
+        "ViT-B/16", "ViT-L/14" or "ViT-L/14@336px".
 
     prompt_template : str
-        Template used to convert semantic class names into text prompts.
+        Class name -> text prompt.
 
     fine_tune_attention : bool
         Fine-tune the attention layers of CLIP's image and text
@@ -93,14 +66,6 @@ class ESCNetCLIPEncoder(nn.Module):
         Run the last vision block on the value path only (CAT-Seg dense
         CLIP, see _value_path_block). ESC-Net always uses True; False =
         the standard block, for the plain-CLIP scripts.
-
-    Notes
-    -----
-    This module currently implements the language branch only.
-
-    Image spatial feature extraction will be added separately because
-    ESC-Net requires spatial CLIP features rather than the standard
-    global CLIP image embedding.
     """
 
     def __init__(
@@ -117,127 +82,50 @@ class ESCNetCLIPEncoder(nn.Module):
         self.prompt_template = prompt_template
         self.dense_last_layer = dense_last_layer
 
-        # -------------------------------------------------------------
-        # Load OpenAI CLIP
-        # -------------------------------------------------------------
+        self.model, _ = clip.load(model_name, device=device, jit=False)
 
-        self.model, _ = clip.load(
-            model_name,
-            device=device,
-            jit=False,
-        )
-
-        # Store actual device from model parameters.
-        self.device = next(
-            self.model.parameters()
-        ).device
-
-        # -------------------------------------------------------------
-        # Configure trainability
-        # -------------------------------------------------------------
+        self.device = next(self.model.parameters()).device
 
         if fine_tune_attention:
             self.enable_attention_finetuning()
 
-    # -----------------------------------------------------------------
-    # Prompt construction
-    # -----------------------------------------------------------------
+    # Text
 
-    def build_prompts(
-        self,
-        class_names: Sequence[str],
-    ) -> List[str]:
-        """
-        Convert class names into ESC-Net/CLIP text prompts.
-
-        Example
-        -------
-        ["person", "road"]
-
-        becomes
-
-        [
-            "A photo of a person",
-            "A photo of a road",
-        ]
-        """
+    def build_prompts(self, class_names: Sequence[str]) -> List[str]:
+        """["person", "road"] -> ["A photo of a person", "A photo of a road"]"""
 
         if len(class_names) == 0:
-            raise ValueError(
-                "class_names must contain at least one class."
-            )
+            raise ValueError("class_names must contain at least one class.")
 
         prompts = [
-            self.prompt_template.format(
-                class_name
-            )
+            self.prompt_template.format(class_name)
             for class_name in class_names
         ]
 
         return prompts
 
-    # -----------------------------------------------------------------
-    # Text encoding
-    # -----------------------------------------------------------------
-
     def encode_text(
-        self,
-        class_names: Sequence[str],
-        normalize: bool = True,
+        self, class_names: Sequence[str], normalize: bool = True
     ) -> torch.Tensor:
         """
-        Encode semantic class names using CLIP's language encoder.
-
-        Parameters
-        ----------
-        class_names : sequence[str]
-            Semantic class labels.
-
-        normalize : bool
-            L2-normalize embeddings for cosine similarity.
-
-        Returns
-        -------
-        text_features : torch.Tensor
-            Shape:
-
-                [Nc, C]
-
-            where:
-                Nc = number of candidate classes
-                C  = CLIP joint embedding dimension
-
-        Paper notation stores Fl as [C, Nc].
-        We use [Nc, C] because it is more convenient in PyTorch.
+        F_l, [Nc, C] (the paper writes [C, Nc]); L2-normalised if
+        normalize.
         """
 
-        prompts = self.build_prompts(
-            class_names
-        )
+        prompts = self.build_prompts(class_names)
 
-        tokens = clip.tokenize(
-            prompts,
-            truncate=True,
-        ).to(self.device)
+        tokens = clip.tokenize(prompts, truncate=True).to(self.device)
 
-        text_features = self.model.encode_text(
-            tokens
-        )
+        text_features = self.model.encode_text(tokens)
 
-        # Keep numerical operations predictable downstream.
         text_features = text_features.float()
 
         if normalize:
-            text_features = F.normalize(
-                text_features,
-                p=2,
-                dim=-1,
-            )
+            text_features = F.normalize(text_features, p=2, dim=-1)
 
         return text_features
-        # -----------------------------------------------------------------
-    # Vision positional embedding
-    # -----------------------------------------------------------------
+
+    # Image
 
     def _interpolate_visual_positional_embedding(
         self,
@@ -247,151 +135,60 @@ class ESCNetCLIPEncoder(nn.Module):
         device: torch.device,
     ) -> torch.Tensor:
         """
-        Resize OpenAI CLIP ViT positional embeddings to a new
-        spatial patch grid.
+        CLIP's positional embedding resized to a grid_h x grid_w patch
+        grid (e.g. ViT-B/16: 14x14 at 224 -> 21x21 at 336). The CLS
+        position is kept, the patch positions are interpolated
+        bicubically.
 
-        OpenAI ViT-B/16 is pretrained at 224x224:
-
-            224 / 16 = 14
-
-        therefore its positional embedding contains:
-
-            1 CLS token + 14*14 patch positions
-
-        ESC-Net uses 336x336 images:
-
-            336 / 16 = 21
-
-        therefore we need:
-
-            1 CLS token + 21*21 patch positions
-
-        The CLS positional embedding is kept unchanged.
-        Spatial positional embeddings are bicubically interpolated.
-
-        Returns
-        -------
-        positional_embedding : Tensor
-            Shape:
-                [1 + grid_h * grid_w, visual_width]
+        Returns [1 + grid_h * grid_w, width].
         """
 
         visual = self.model.visual
 
         pos_embed = visual.positional_embedding
 
-        # -------------------------------------------------------------
-        # Separate CLS and spatial positions
-        # -------------------------------------------------------------
-
         cls_pos = pos_embed[:1]
 
         spatial_pos = pos_embed[1:]
 
-        # Number of patches used by the pretrained checkpoint.
         num_pretrained_patches = spatial_pos.shape[0]
 
-        pretrained_grid = int(
-            math.sqrt(
-                num_pretrained_patches
-            )
-        )
+        pretrained_grid = int(math.sqrt(num_pretrained_patches))
 
-        if (
-            pretrained_grid
-            * pretrained_grid
-            != num_pretrained_patches
-        ):
+        if pretrained_grid * pretrained_grid != num_pretrained_patches:
             raise ValueError(
                 "CLIP visual positional embeddings do not "
                 "form a square spatial grid. "
                 f"Found {num_pretrained_patches} patches."
             )
 
-        # -------------------------------------------------------------
-        # No interpolation needed
-        # -------------------------------------------------------------
+        if pretrained_grid == grid_h and pretrained_grid == grid_w:
+            return pos_embed.to(device=device, dtype=dtype)
 
-        if (
-            pretrained_grid == grid_h
-            and pretrained_grid == grid_w
-        ):
-            return pos_embed.to(
-                device=device,
-                dtype=dtype,
-            )
+        # [H*W, C] -> [1, C, H, W]
+        spatial_pos = spatial_pos.reshape(pretrained_grid, pretrained_grid, -1)
 
-        # -------------------------------------------------------------
-        # [H*W, C]
-        #       ->
-        # [1, C, H, W]
-        # -------------------------------------------------------------
+        spatial_pos = spatial_pos.permute(2, 0, 1).unsqueeze(0)
 
-        spatial_pos = spatial_pos.reshape(
-            pretrained_grid,
-            pretrained_grid,
-            -1,
-        )
-
-        spatial_pos = spatial_pos.permute(
-            2,
-            0,
-            1,
-        ).unsqueeze(0)
-
-        # Interpolation is numerically safer in float32.
         original_dtype = spatial_pos.dtype
 
         spatial_pos = F.interpolate(
             spatial_pos.float(),
-            size=(
-                grid_h,
-                grid_w,
-            ),
+            size=(grid_h, grid_w),
             mode="bicubic",
             align_corners=False,
         )
 
-        # -------------------------------------------------------------
-        # [1, C, H, W]
-        #       ->
-        # [H*W, C]
-        # -------------------------------------------------------------
+        # [1, C, H, W] -> [H*W, C]
+        spatial_pos = spatial_pos.squeeze(0).permute(1, 2, 0)
 
-        spatial_pos = spatial_pos.squeeze(
-            0
-        ).permute(
-            1,
-            2,
-            0,
-        )
+        spatial_pos = spatial_pos.reshape(grid_h * grid_w, -1)
 
-        spatial_pos = spatial_pos.reshape(
-            grid_h * grid_w,
-            -1,
-        )
+        spatial_pos = spatial_pos.to(dtype=original_dtype)
 
-        spatial_pos = spatial_pos.to(
-            dtype=original_dtype,
-        )
+        pos_embed = torch.cat([cls_pos, spatial_pos], dim=0)
 
-        # -------------------------------------------------------------
-        # Reattach CLS position
-        # -------------------------------------------------------------
-
-        pos_embed = torch.cat(
-            [
-                cls_pos,
-                spatial_pos,
-            ],
-            dim=0,
-        )
-
-        return pos_embed.to(
-            device=device,
-            dtype=dtype,
-        )
-
+        return pos_embed.to(device=device, dtype=dtype)
 
     def _encode_image_tokens(
         self,
@@ -400,48 +197,20 @@ class ESCNetCLIPEncoder(nn.Module):
         intermediate_layers: Sequence[int] = (),
     ):
         """
-        Run the OpenAI CLIP ViT while retaining ALL ViT tokens.
+        Run the CLIP ViT and keep every token, not just CLS.
 
-        intermediate_layers : sequence[int]
-            1-based indices of residual blocks whose output tokens are
-            also returned (raw transformer width, before ln_post and
-            the joint-space projection). Used as U-Net skip connections
-            by the ESC-Net mask decoder (Section 3.6).
+        images : [B, 3, H, W], CLIP-normalised.
 
-        This differs from:
-
-            self.model.encode_image(images)
-
-        which returns only the global CLS representation.
-
-        Parameters
-        ----------
-        images : Tensor
-            Shape:
-                [B, 3, H, W]
-
-            Images should already use OpenAI CLIP normalization.
-
-        normalize : bool
-            If True, L2 normalize each token embedding.
+        intermediate_layers : 1-based indices of blocks whose output
+            tokens are also returned (transformer width, before ln_post
+            and the projection); the mask decoder's skips (Sec. 3.6).
 
         Returns
         -------
-        dense_features : Tensor
-            Shape:
-                [B, 1 + Hf*Wf, C]
+        dense_features : [B, 1 + Hf*Wf, C], token 0 = CLS; ln_post and
+            the joint-space projection applied to every token.
 
-            token 0:
-                CLS token
-
-            tokens 1...:
-                spatial patch features
-
-            C is CLIP's joint vision-language embedding dimension.
-
-        intermediates : list[Tensor]
-            One [B, 1 + Hf*Wf, width] tensor per requested layer,
-            in the order given by intermediate_layers.
+        intermediates : one [B, 1 + Hf*Wf, width] per requested layer.
         """
 
         if images.ndim != 4:
@@ -458,27 +227,9 @@ class ESCNetCLIPEncoder(nn.Module):
 
         visual = self.model.visual
 
-        # -------------------------------------------------------------
-        # Match CLIP weight precision.
-        #
-        # On CUDA, OpenAI CLIP frequently uses fp16 weights.
-        # -------------------------------------------------------------
+        x = images.to(dtype=visual.conv1.weight.dtype, device=self.device)
 
-        x = images.to(
-            dtype=visual.conv1.weight.dtype,
-            device=self.device,
-        )
-
-        # -------------------------------------------------------------
-        # Patch embedding
-        #
-        # ViT-B/16 @ 336:
-        #
-        # [B,3,336,336]
-        #       ->
-        # [B,768,21,21]
-        # -------------------------------------------------------------
-
+        # Patch embedding: [B, 3, H, W] -> [B, width, Hf, Wf]
         x = visual.conv1(x)
 
         batch_size = x.shape[0]
@@ -488,97 +239,32 @@ class ESCNetCLIPEncoder(nn.Module):
 
         visual_width = x.shape[1]
 
-        # -------------------------------------------------------------
-        # Flatten spatial patches
-        #
-        # [B,C,H,W]
-        #     ->
-        # [B,H*W,C]
-        # -------------------------------------------------------------
+        # [B, width, Hf, Wf] -> [B, Hf*Wf, width]
+        x = x.reshape(batch_size, visual_width, grid_h * grid_w)
 
-        x = x.reshape(
-            batch_size,
-            visual_width,
-            grid_h * grid_w,
-        )
+        x = x.permute(0, 2, 1)
 
-        x = x.permute(
-            0,
-            2,
-            1,
-        )
-
-        # -------------------------------------------------------------
-        # Add CLS token
-        # -------------------------------------------------------------
-
-        cls_token = (
-            visual.class_embedding
-            .to(
-                device=x.device,
-                dtype=x.dtype,
-            )
-        )
+        cls_token = visual.class_embedding.to(device=x.device, dtype=x.dtype)
 
         cls_token = cls_token + torch.zeros(
-            batch_size,
-            1,
-            visual_width,
-            dtype=x.dtype,
-            device=x.device,
+            batch_size, 1, visual_width, dtype=x.dtype, device=x.device
         )
 
-        x = torch.cat(
-            [
-                cls_token,
-                x,
-            ],
-            dim=1,
+        x = torch.cat([cls_token, x], dim=1)
+
+        positional_embedding = self._interpolate_visual_positional_embedding(
+            grid_h=grid_h, grid_w=grid_w, dtype=x.dtype, device=x.device
         )
 
-        # -------------------------------------------------------------
-        # Positional embedding
-        #
-        # This is where 14x14 -> 21x21 interpolation occurs for
-        # ViT-B/16 at 336x336.
-        # -------------------------------------------------------------
-
-        positional_embedding = (
-            self._interpolate_visual_positional_embedding(
-                grid_h=grid_h,
-                grid_w=grid_w,
-                dtype=x.dtype,
-                device=x.device,
-            )
-        )
-
-        x = x + positional_embedding.unsqueeze(
-            0
-        )
-
-        # -------------------------------------------------------------
-        # Pre-transformer LayerNorm
-        # -------------------------------------------------------------
+        x = x + positional_embedding.unsqueeze(0)
 
         x = visual.ln_pre(x)
 
-        # OpenAI CLIP transformer expects:
-        #
-        # [sequence, batch, channels]
-        #
-        # rather than:
-        #
-        # [batch, sequence, channels]
-        # -------------------------------------------------------------
+        # CLIP's transformer is sequence-first: [L, B, width]
+        x = x.permute(1, 0, 2)
 
-        x = x.permute(
-            1,
-            0,
-            2,
-        )
-
-        # Run residual blocks one by one so intermediate outputs can be
-        # captured. Equivalent to visual.transformer(x).
+        # Blocks one by one (= visual.transformer(x)) to capture the
+        # intermediate outputs.
         resblocks = visual.transformer.resblocks
 
         for layer_idx in intermediate_layers:
@@ -601,37 +287,14 @@ class ESCNetCLIPEncoder(nn.Module):
                 captured[layer_idx] = x.permute(1, 0, 2).float()
 
         intermediates = [
-            captured[layer_idx]
-            for layer_idx in intermediate_layers
+            captured[layer_idx] for layer_idx in intermediate_layers
         ]
 
-        x = x.permute(
-            1,
-            0,
-            2,
-        )
+        x = x.permute(1, 0, 2)
 
-        # -------------------------------------------------------------
-        # OpenAI CLIP normally applies ln_post only to CLS.
-        #
-        # For dense vision-language matching we apply the same
-        # normalization/projection to every token.
-        # -------------------------------------------------------------
-
+        # CLIP applies ln_post and the projection to CLS only; here to
+        # every token, so patch features live in the text space.
         x = visual.ln_post(x)
-
-        # -------------------------------------------------------------
-        # Project visual transformer width into CLIP's shared
-        # vision-language embedding space.
-        #
-        # ViT-B/16:
-        #
-        # transformer width = 768
-        # joint CLIP space   = 512
-        #
-        # After this operation visual and text features share
-        # dimension C=512.
-        # -------------------------------------------------------------
 
         if visual.proj is not None:
             x = x @ visual.proj
@@ -639,18 +302,9 @@ class ESCNetCLIPEncoder(nn.Module):
         x = x.float()
 
         if normalize:
-            x = F.normalize(
-                x,
-                p=2,
-                dim=-1,
-            )
+            x = F.normalize(x, p=2, dim=-1)
 
         return x, intermediates
-
-
-    # -----------------------------------------------------------------
-    # Spatial F_v + intermediate CLIP maps (mask decoder skips)
-    # -----------------------------------------------------------------
 
     def encode_image_multilevel(
         self,
@@ -659,16 +313,8 @@ class ESCNetCLIPEncoder(nn.Module):
         normalize: bool = True,
     ):
         """
-        Produce F_v together with intermediate CLIP feature maps.
-
-        Returns
-        -------
-        F_v : Tensor
-            [B, C, Hf, Wf], same as encode_image_spatial.
-
-        intermediate_maps : list[Tensor]
-            One [B, width, Hf, Wf] map per requested layer.
-            width = 768 for ViT-B/16, 1024 for ViT-L/14.
+        F_v [B, C, Hf, Wf] and one [B, width, Hf, Wf] map per requested
+        layer (width 768 for ViT-B/16, 1024 for ViT-L/14).
         """
 
         dense_features, intermediates = self._encode_image_tokens(
@@ -684,19 +330,16 @@ class ESCNetCLIPEncoder(nn.Module):
 
         def to_map(tokens):
             # Drop CLS, [B, Hf*Wf, D] -> [B, D, Hf, Wf]
-            return tokens[:, 1:, :].reshape(
-                tokens.shape[0],
-                grid_h,
-                grid_w,
-                -1,
-            ).permute(0, 3, 1, 2).contiguous()
+            return (
+                tokens[:, 1:, :]
+                .reshape(tokens.shape[0], grid_h, grid_w, -1)
+                .permute(0, 3, 1, 2)
+                .contiguous()
+            )
 
         F_v = to_map(dense_features)
 
-        intermediate_maps = [
-            to_map(tokens)
-            for tokens in intermediates
-        ]
+        intermediate_maps = [to_map(tokens) for tokens in intermediates]
 
         return F_v, intermediate_maps
 
@@ -712,119 +355,45 @@ class ESCNetCLIPEncoder(nn.Module):
     def embed_dim(self) -> int:
         return self.model.visual.output_dim
 
-
-    # -----------------------------------------------------------------
-    # Spatial ESC-Net vision feature F_v
-    # -----------------------------------------------------------------
-
     def encode_image_spatial(
-        self,
-        images: torch.Tensor,
-        normalize: bool = True,
+        self, images: torch.Tensor, normalize: bool = True
     ) -> torch.Tensor:
         """
-        Produce ESC-Net spatial CLIP feature F_v.
-
-        Parameters
-        ----------
-        images : Tensor
-            [B, 3, H, W]
-
-        Returns
-        -------
-        F_v : Tensor
-            [B, C, Hf, Wf]
-
-        For ViT-B/16 at 336x336:
-
-            Hf = 21
-            Wf = 21
-            C  = 512
-
-        therefore:
-
-            F_v = [B, 512, 21, 21]
+        F_v only, [B, C, Hf, Wf] (ViT-B/16 at 336: [B, 512, 21, 21]).
         """
 
         dense_features, _ = self._encode_image_tokens(
-            images,
-            normalize=normalize,
+            images, normalize=normalize
         )
 
-        # Remove CLS token.
-        patch_features = dense_features[
-            :,
-            1:,
-            :,
-        ]
+        patch_features = dense_features[:, 1:, :]
 
         batch_size = images.shape[0]
 
-        patch_size = (
-            self.model.visual.conv1.kernel_size[0]
-        )
+        patch_size = self.model.visual.conv1.kernel_size[0]
 
-        grid_h = (
-            images.shape[-2]
-            // patch_size
-        )
+        grid_h = images.shape[-2] // patch_size
 
-        grid_w = (
-            images.shape[-1]
-            // patch_size
-        )
+        grid_w = images.shape[-1] // patch_size
 
-        expected_tokens = (
-            grid_h * grid_w
-        )
+        expected_tokens = grid_h * grid_w
 
-        if (
-            patch_features.shape[1]
-            != expected_tokens
-        ):
+        if patch_features.shape[1] != expected_tokens:
             raise RuntimeError(
                 "Unexpected number of CLIP patch tokens. "
                 f"Expected {expected_tokens}, "
                 f"got {patch_features.shape[1]}."
             )
 
-        # -------------------------------------------------------------
-        # [B, Hf*Wf, C]
-        #
-        #       ->
-        #
-        # [B, Hf, Wf, C]
-        #
-        #       ->
-        #
-        # [B, C, Hf, Wf]
-        # -------------------------------------------------------------
+        patch_features = patch_features.reshape(batch_size, grid_h, grid_w, -1)
 
-        patch_features = patch_features.reshape(
-            batch_size,
-            grid_h,
-            grid_w,
-            -1,
-        )
-
-        F_v = patch_features.permute(
-            0,
-            3,
-            1,
-            2,
-        ).contiguous()
+        F_v = patch_features.permute(0, 3, 1, 2).contiguous()
 
         return F_v
 
-    # -----------------------------------------------------------------
-    # CLIP trainability
-    # -----------------------------------------------------------------
+    # Trainability
 
     def freeze_all(self):
-        """
-        Freeze every CLIP parameter.
-        """
-
         for parameter in self.model.parameters():
             parameter.requires_grad = False
 
@@ -833,8 +402,7 @@ class ESCNetCLIPEncoder(nn.Module):
         [CAT-Seg CLIP_FINETUNE "attention", cat_seg_model.py] Train
         only the Q and V projection weights of every attention layer in
         the image and text encoders. K, the attention biases, out_proj
-        and the positional embeddings stay frozen. (Fine-tuning all
-        attention parameters: ablations A-H, runs 1-3.)
+        and the positional embeddings stay frozen.
 
         OpenAI CLIP packs Q/K/V into attn.in_proj_weight, so CAT-Seg's
         separate q_proj / v_proj weights are emulated by masking the K
@@ -856,7 +424,7 @@ class ESCNetCLIPEncoder(nn.Module):
             dim = module.embed_dim
 
             mask = torch.ones_like(weight)
-            mask[dim:2 * dim] = 0
+            mask[dim : 2 * dim] = 0
 
             weight.requires_grad = True
             weight.register_hook(lambda grad, mask=mask: grad * mask)

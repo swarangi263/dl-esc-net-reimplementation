@@ -43,7 +43,6 @@ from datasets.build import build_coco_stuff_dataset
 from datasets.coco_stuff_labels import IGNORE_INDEX, TRAIN_CLASS_NAMES
 from datasets.transforms import build_transform
 
-
 META_DIR = Path(__file__).resolve().parent / "meta"
 
 
@@ -117,7 +116,9 @@ class SemSegEvalDataset(Dataset):
         if not self.samples:
             raise RuntimeError(f"No *{label_ext} labels in {label_dir}")
 
-        missing = [str(image) for image, _ in self.samples if not image.exists()]
+        missing = [
+            str(image) for image, _ in self.samples if not image.exists()
+        ]
         if missing:
             raise RuntimeError(
                 f"{len(missing)} labels without an image, e.g. {missing[0]}"
@@ -132,8 +133,7 @@ class SemSegEvalDataset(Dataset):
 
         # 16-bit tifs open as mode "I;16"; values are kept.
         image, mask = self.transform(
-            Image.open(image_path).convert("RGB"),
-            Image.open(label_path),
+            Image.open(image_path).convert("RGB"), Image.open(label_path)
         )
 
         return {"image": image, "mask": mask, "image_id": image_path.stem}
@@ -147,7 +147,10 @@ def load_class_names(filename):
 
 def benchmark_available(name, data_root):
 
-    return name == "coco" or (Path(data_root) / BENCHMARKS[name]["labels"]).is_dir()
+    return (
+        name == "coco"
+        or (Path(data_root) / BENCHMARKS[name]["labels"]).is_dir()
+    )
 
 
 def build_benchmark(name, data_root):
@@ -182,7 +185,9 @@ def build_benchmark(name, data_root):
 
     return {
         "dataset": SemSegEvalDataset(
-            root / spec["images"], root / spec["labels"], spec["label_ext"],
+            root / spec["images"],
+            root / spec["labels"],
+            spec["label_ext"],
             build_transform(image_size=None, resize_mask=False),
         ),
         "class_names": load_class_names(spec["classes"]),
