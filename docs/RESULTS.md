@@ -84,6 +84,8 @@ ViT-B/16, 20k iterations, class softmax, clipping, post-norm VLF
 Zero-shot mIoU (%), single pass, iteration 20k (`best.pth` = `last.pth` except E, whose best COCO
 val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val mIoU, 500 images.
 
+Each ablation is `configs/escnet.yaml` at ViT-B/16, 20k iterations, with the change in its row; the per-ablation configs are in git history before the `cleanup` branch.
+
 | Run | Change | COCO val | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
 |---|---|---|---|---|---|---|---|
 | A | Baseline: all CLIP attention parameters fine-tuned | 40.01 | 21.87 | 10.69 |  |  |  |

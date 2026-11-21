@@ -868,39 +868,3 @@ class ESCNetCLIPEncoder(nn.Module):
                 "No parameters were enabled for CAT-Seg-style "
                 "CLIP fine-tuning."
             )
-    # -----------------------------------------------------------------
-    # Parameter reporting
-    # -----------------------------------------------------------------
-
-    def get_trainable_parameter_names(self):
-        """
-        Return names of all currently trainable CLIP parameters.
-        """
-
-        return [
-            name
-            for name, parameter
-            in self.model.named_parameters()
-            if parameter.requires_grad
-        ]
-
-    def count_parameters(self):
-        """
-        Return total/trainable parameter counts.
-        """
-
-        total = sum(
-            parameter.numel()
-            for parameter in self.model.parameters()
-        )
-
-        trainable = sum(
-            parameter.numel()
-            for parameter in self.model.parameters()
-            if parameter.requires_grad
-        )
-
-        return {
-            "total": total,
-            "trainable": trainable,
-        }

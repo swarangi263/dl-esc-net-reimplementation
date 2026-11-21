@@ -430,7 +430,6 @@ class ESCNet(nn.Module):
         vision_features: torch.Tensor,
         correlation: torch.Tensor,
         text_features: torch.Tensor,
-        stop_after_sam: bool = False,
     ) -> Dict[str, object]:
         """
         One ESC block: PPG -> prompt encoder -> SAM block -> VLF.
@@ -482,9 +481,6 @@ class ESCNet(nn.Module):
             "prompts": prompts,
             "vision_features": refined_vision,
         }
-
-        if stop_after_sam:
-            return out
 
         embedding = self.vlf_blocks[index](
             correlation,
@@ -643,17 +639,3 @@ class ESCNet(nn.Module):
             {"params": pretrained, "lr": lr_pretrained, "name": "pretrained"},
             {"params": new, "lr": lr_new, "name": "new"},
         ]
-
-    def build_optimizer(
-        self,
-        lr_pretrained: float = 2e-6,
-        lr_new: float = 2e-4,
-    ) -> torch.optim.Optimizer:
-        """
-        AdamW (paper Sec. 4.3). Weight decay is not given in the paper,
-        so PyTorch's AdamW default is used.
-        """
-
-        return torch.optim.AdamW(
-            self.parameter_groups(lr_pretrained, lr_new)
-        )
