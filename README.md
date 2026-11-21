@@ -44,10 +44,11 @@ names ──► CLIP text encoder ─── F_l ─┘                          
 ## Project Layout
 
 ```text
-configs/escnet.yaml   all settings, each marked [paper] or [not in paper]
+configs/escnet.yaml   all settings, each marked [paper], [not in paper] or [CAT-Seg] (run 5)
+configs/run*.yaml     the run 6 and run 7 configs (escnet.yaml + their changes)
 models/               ESC-Net components (see table above)
 datasets/             COCO-Stuff and zero-shot benchmark loaders; class lists in datasets/meta/
-scripts/              component tests, visualizations, eval data preparation
+scripts/              smoke test, visualisations, diagnostics, eval data preparation
 jobs/                 PBS job files for NSCC ASPIRE 2A
 train.py              training on COCO-Stuff
 evaluate.py           mIoU on COCO-Stuff and the zero-shot benchmarks
@@ -61,13 +62,26 @@ docs/                 setup, jobs and per-component notes
 | File | Contents |
 |---|---|
 | [`docs/SETUP.md`](docs/SETUP.md) | NSCC environment, dependencies, running jobs, datasets, evaluation |
-| [`docs/JOBS.md`](docs/JOBS.md) | Component tests, PBS jobs, run order, training |
-| [`docs/RESULTS.md`](docs/RESULTS.md) | Zero-shot mIoU of our runs vs ESC-Net and CAT-Seg |
+| [`docs/JOBS.md`](docs/JOBS.md) | Smoke test, diagnostics, PBS jobs, training |
+| [`docs/RESULTS.md`](docs/RESULTS.md) | Zero-shot mIoU of our runs and ablations vs ESC-Net and CAT-Seg |
+| [`docs/CONTRIBUTIONS.md`](docs/CONTRIBUTIONS.md) | Who did what |
 | [`docs/01_README_PPG.md`](docs/01_README_PPG.md) – [`docs/04_README_MASK.md`](docs/04_README_MASK.md) | Design notes and config choices per component |
 
 Quick start: set up the environment and data ([`SETUP.md`](docs/SETUP.md)
-Sections 1–5), run the short test run ([`JOBS.md`](docs/JOBS.md)
-Section 4.1), then train and evaluate.
+Sections 1–5), run the smoke test and the short training run
+([`JOBS.md`](docs/JOBS.md) Sections 1 and 4.1), then train and
+evaluate.
+
+---
+
+## Results
+
+Our best model (run 4, ViT-L/14@336px, sliding window) reaches 34.2
+mIoU on A-150, 17.5 on PC-459, 58.8 on PC-59, 96.7 on PAS-20 and 79.9
+on PAS-20b, against 41.8 / 27.0 / 65.6 / 98.3 / 86.3 in the paper.
+CAT-Seg's released ViT-L weights, evaluated on our data, reach 37.8 /
+23.8 / 61.9 / 97.0 / 82.5. Runs, ablations and analysis are in
+[`docs/RESULTS.md`](docs/RESULTS.md).
 
 ---
 
@@ -80,6 +94,7 @@ Section 4.1), then train and evaluate.
 | ESC blocks | 4 | paper, Sec. 4.3 |
 | Pseudo prompts per class | N_o = 5 | paper, Sec. 4.3 |
 | Optimizer | AdamW, lr 2e-6 (CLIP + SAM), 2e-4 (rest) | paper, Sec. 4.3 |
+| CLIP fine-tuning | attention Q/V weights only; last block on the value path (dense) | paper (attention), CAT-Seg (Q/V, dense) |
 | Weight decay | 1e-4 | not in paper (CAT-Seg) |
 | Gradient clipping | L2 norm of all gradients ≤ 0.01 | not in paper (CAT-Seg) |
 | Iterations / batch size | 80,000 / 4 | not in paper (CAT-Seg) |

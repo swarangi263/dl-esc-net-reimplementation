@@ -19,7 +19,7 @@ VOC classes plus 39 PASCAL-Context classes (voc20b.json), and every
 prediction of one of those 39 counts as background (CAT-Seg's
 VOCbEvaluator).
 
-Expected layout under the eval data root (see README Section 8):
+Expected layout under the eval data root (see docs/SETUP.md Section 5):
 
     ADE20K_2021_17_01/images_detectron2/validation/*.jpg
     ADE20K_2021_17_01/annotations_detectron2/validation/*.tif

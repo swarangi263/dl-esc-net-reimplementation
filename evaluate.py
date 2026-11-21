@@ -11,7 +11,7 @@ over classes that occur in the labels or the predictions.
 
 Benchmarks: COCO-Stuff val2017 (171 classes, the training classes) and
 the paper's zero-shot benchmarks A-847, PC-459, A-150, PC-59, PAS-20,
-PAS-20b (datasets/benchmarks.py; data preparation in README Section 8).
+PAS-20b (datasets/benchmarks.py; data preparation in docs/SETUP.md Section 5).
 
 Usage:
     python evaluate.py --checkpoint runs/<name>/best.pth --benchmark coco \

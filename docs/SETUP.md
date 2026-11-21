@@ -90,8 +90,8 @@ pip install -r requirements.txt
 ```text
 torch==2.11.0+cu128
 torchvision==0.26.0+cu128
-OpenAI CLIP
-Segment Anything (SAM)
+git+https://github.com/openai/CLIP.git
+git+https://github.com/facebookresearch/segment-anything.git
 numpy
 Pillow
 matplotlib
@@ -390,11 +390,11 @@ for B in a150 pc59 pas20 pas20b pc459; do
   qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16 jobs/evaluate.pbs
 done
 
-# zero-shot benchmarks, sliding window (needs a longer walltime)
+# zero-shot benchmarks, sliding window (PC-459 needs a longer walltime)
 for B in a150 pc59 pas20 pas20b; do
-  qsub -l walltime=24:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
+  qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
 done
-qsub -l walltime=48:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=pc459,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
+qsub -l walltime=10:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=pc459,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
 ```
 
 Each log ends with one mIoU per benchmark (`Summary (mIoU)`). Benchmarks
@@ -402,14 +402,16 @@ whose data is missing are skipped.
 
 ### 6.5 Time and memory
 
-Measured for ViT-L/14 on one A100 40 GB, FP32, `CHUNK=16`:
+Measured for run 4 (ViT-L/14@336px) on one A100 40 GB, FP32,
+`CHUNK=16`, one job per benchmark:
 
-| Mode | Five benchmarks | A-150 alone |
-|---|---|---|
-| Single pass | about 5.5 h | about 50 min |
-| Sliding window | about 27 h | about 2.6 h (4.7 s per image) |
+| Mode | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
+|---|---|---|---|---|---|
+| Single pass | 16 min | 1.9 h | 19 min | 3 min | 6 min |
+| Sliding window | 53 min | 6.4 h | 61 min | 9 min | 18 min |
 
-- `jobs/evaluate.pbs` requests 6 h by default. That covers single pass
-  per benchmark; sliding window needs `-l walltime=...` as above.
+- `jobs/evaluate.pbs` requests 6 h by default. That covers every
+  single-pass benchmark and every sliding-window benchmark except
+  PC-459, which needs `-l walltime=10:00:00`.
 - PC-459 prompts 459 classes. If it runs out of memory, use a smaller
   `CHUNK` (slower, same results).

@@ -18,21 +18,12 @@ Related READMEs: `01_README_PPG.md` (Section 3.3), `03_README_VLF.md`
 
 ---
 
-## 1. What was added and why
+## 1. Design
 
-### Files
-
-| File | What | Why |
-|---|---|---|
-| `models/sam_block.py` | `SAMBlock` | Section 3.4 / Eq. (2): prompt self-attention, then bidirectional cross-attention, then 1×1 conv fusion |
-| `models/sam_prompt.py` (changed) | `load_sam_checkpoint`, `load_sam_submodule_weights`; the bridge now also accepts an already-loaded state dict | The SAM checkpoint (~375 MB) is read **once** and shared by the prompt encoder and all 4 SAM blocks |
-| `models/escnet.py` | `ESCNet.esc_block(..., stop_after_sam=True)` | Runs one ESC block up to the SAM block, so this stage can be tested on its own |
-| `models/sam_block.py` (changed) | Class chunking, gradient checkpointing, input checks | Fit large class counts in memory and catch mismatched inputs early; see "Memory" and "Input checks" below |
-| `scripts/test_sam_block.py` | Synthetic unit test | Checks shapes, weight loading, Eq. (2), class-order invariance, any Nc, chunking / checkpointing, input checks and gradients |
-| `scripts/test_escnet_pipeline.py --stage sam` | Real-data test | COCO-Stuff → CLIP → C_v&l → PPG → prompt encoder → SAM block, for all 4 blocks |
-| `jobs/test_sam_block.pbs` | PBS job | Runs both tests above |
-| `configs/escnet.yaml` (changed) | `sam_block:` section; `esc.class_chunk_size`, `esc.checkpoint_chunks` | See Section 2 |
-| `requirements.txt` (changed) | CLIP line is now `git+https://github.com/openai/CLIP.git` | The old `OpenAI CLIP` line is not valid for pip |
+| File | What |
+|---|---|
+| `models/sam_block.py` | `SAMBlock`: prompt self-attention, bidirectional cross-attention, Eq. (2) 1×1 conv fusion, class chunking, input checks |
+| `models/sam_prompt.py` | `load_sam_checkpoint`, `load_sam_submodule_weights`: the SAM checkpoint (~375 MB) is read **once** and shared by the prompt encoder and all 4 SAM blocks |
 
 ### How it works
 
@@ -64,7 +55,7 @@ For every image b and class n (B·Nc pairs, batched in chunks of
    that equals applying one 1×1 conv to the class **sum**. We use the
    class **mean**, so the scale doesn't depend on Nc:
    `F′_v = Conv1x1_{256→C}(mean_n (F^n_v)′)`. This is also independent
-   of class order, which `test_sam_block.py` checks.
+   of class order, which `scripts/smoke_test.py` checks.
 5. **Pass F′_v on.** F′_v goes to the VLF of the same block and becomes
    F_v for the next ESC block.
 
@@ -84,16 +75,21 @@ For every image b and class n (B·Nc pairs, batched in chunks of
   the low-learning-rate group, following Sec. 4.3 ("CLIP encoder and
   SAM blocks … 2×10⁻⁶"). `proj_in` and the Eq. (2) conv are new
   layers and use 2×10⁻⁴.
-- **Pretrained or random.** `sam_block.pretrained: false` (or
-  `--sam-rand-init`) builds the "rand init" ablation of Table 2 (b).
+- **Pretrained or random.** `sam_block.pretrained: false` builds the
+  "rand init" ablation of Table 2 (b) (our ablation K).
+- **Per-class features for the VLF.** With `sam_block.per_class_vlf:
+  true` (ablation L, run 7), `forward_per_class` also returns
+  Conv((F^n_v)′) for every class, so the VLF of class n reads its own
+  prompted map instead of the class mean. F′_v passed to the next
+  block is unchanged.
 
 ### Memory: class chunking and gradient checkpointing
 
 The two-way block runs on B·Nc copies of the feature map. That is
 171 copies per image in training and 847 or 459 at test time
 (A-847, PC-459), too many for one attention call. Two options reduce
-memory. **Neither changes the output**; `test_sam_block.py` checks
-this.
+memory. **Neither changes the output**; `scripts/smoke_test.py`
+checks this.
 
 - **`class_chunk_size`** (config: `16`; `null` = all classes at
   once): with 16, the block processes 16 classes at a time. The class mean of Eq. (2) is a **running sum**
@@ -175,113 +171,15 @@ are documented in `01_README_PPG.md`.
 
 ---
 
-## 3. How to run up to the SAM block (nothing after it) and verify it
+## 3. Testing
 
-Everything runs on the remote GPU server. On the laptop, the code was
-only syntax-checked; it was never executed.
+`scripts/smoke_test.py` ([`JOBS.md`](JOBS.md) Section 1) checks the
+SAM block on synthetic prompts: shapes, pretrained weights loaded
+(with `--sam-checkpoint`), class-order invariance (Eq. 2), the
+per-class path, and that class chunking and gradient checkpointing
+give the same outputs and gradients. `--full` runs it inside the whole
+model.
 
-### 3.1 Prerequisites
-
-1. **Get the code onto the server.** Push your branch, then on the
-   server run `git fetch` and check it out (or `git pull` if it is
-   already checked out).
-2. **Check the environment.** You need the existing environment plus
-   `segment_anything` and the SAM ViT-B checkpoint. With the
-   environment activated (commands below):
-
-   ```bash
-   pip install -r requirements.txt
-   mkdir -p checkpoints
-   wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
-   ```
-3. **Run the earlier tests first.** These should already pass:
-   - the CLIP tests from `README.md`
-   - `scripts/test_ppg.py`
-   - `scripts/test_ppg_pipeline.py`
-4. **Check the job paths.** The PBS jobs use the same hard-coded
-   `PROJECT_ROOT`, conda env and log paths as the existing jobs. Edit
-   them if your checkout lives elsewhere.
-
-```bash
-cd $HOME/scratch/dl-esc-net-reimplementation
-module purge
-module load miniforge3
-conda activate $HOME/scratch/conda_envs/escnet
-export PYTHONPATH="$PWD:${PYTHONPATH:-}"
-```
-
-### 3.2 Run
-
-You can run the whole stage with one job:
-
-```bash
-qsub jobs/test_sam_block.pbs
-```
-
-The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
-Or run the two steps interactively.
-
-Step 1, the synthetic unit test. It needs no dataset or CLIP, and runs
-on GPU or CPU:
-
-```bash
-python scripts/test_sam_block.py --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
-```
-
-Step 2, real data up to the SAM block of all 4 ESC blocks (no VLF, no
-decoder):
-
-```bash
-python scripts/test_escnet_pipeline.py --data-root data/coco_stuff164k --stage sam --model "ViT-B/16" --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth --batch-size 2
-```
-
-For ViT-L/14 (the config default), drop `--model` and use
-`--batch-size 1`.
-
-### 3.3 What "working" looks like
-
-**Step 1** must end with `SAM BLOCK UNIT TEST: PASS`. Key lines:
-
-```
-  [ok] SAM layer 0: loaded 36/36 tensors (strict)
-  [ok] SAM layer 0: weights equal checkpoint tensors
-  [ok] SAM layer 1: loaded 36/36 tensors (strict)
-  [ok] Eq. (2): Conv(mean_n F^n) == mean_n Conv(F^n) (tied weights)
-  [ok] output independent of class order
-  [ok] works with Nc = 1 / 2 / 4
-  [ok] class_chunk_size = 1 / 3 / None: same F'_v and per-class maps
-  [ok] checkpoint_chunks: same gradients as without checkpointing
-  [ok] rejects sparse prompts with wrong batch size
-  [ok] rejects dense prompts with wrong class count
-  [ok] rejects dense_pe on the wrong grid
-  [ok] rejects integer F_v
-  [ok] different prompts -> different per-class refined features
-  [ok] gradients reach proj_in, SAM two-way block and fusion conv
-  [ok] ViT-L/14 sizes: F'_v (1, 768, 24, 24)
-```
-
-**Step 2** must end with `ESC-NET PIPELINE (SAM): PASS`. Check the
-following:
-
-- **Weight loading:** `SAM prompt encoder: loaded 17/17` and, for each
-  of the 4 SAM blocks, `loaded 36/36`, with blocks 1–4 coming from SAM
-  layers 0, 1, 0, 1.
-- **Shapes,** for every ESC block:
-  `PPG points (2, 171, 5, 2)`, `P_sparse (2, 171, 6, 256)`,
-  `P_dense (2, 171, 256, 21, 21)` and
-  `F'_v (SAM block) (2, 512, 21, 21)`.
-- **`||F_v - F_v_prev|| / ||F_v||`** is finite and greater than 0, so
-  the block changes the features. Before training, `proj_in` and the
-  fusion conv are random, so the value can be large (order 1). That's
-  expected and says nothing about quality yet.
-- **`prompted classes / image`** matches what `test_ppg_pipeline.py`
-  reported for the same images. In this stage every block reads the
-  same C_v&l, because there's no VLF to refine it.
-
-### 3.4 What this does *not* verify
-
-- **Whether pretrained SAM really helps.** That only shows after
-  training: Table 2 (b) vs. (c). Rerun with `--sam-rand-init` to
-  confirm the pipeline also works for that ablation.
-- **The VLF, decoder and training.** See `03_README_VLF.md` and
-  `04_README_MASK.md`.
+Not verified by the test: whether pretrained SAM helps. That only
+shows after training (Table 2 (b) vs. (c)); in our runs it did not
+(ablation K, SAM bypass evaluation, [`RESULTS.md`](RESULTS.md)).
