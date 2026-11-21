@@ -40,7 +40,6 @@ class ESCNetVisionLanguagePipeline(nn.Module):
         model_name: str = "ViT-B/16",
         device: str = "cuda",
         fine_tune_attention: bool = False,
-        fine_tune_policy: str = "all_attn",
     ):
         super().__init__()
 
@@ -48,7 +47,6 @@ class ESCNetVisionLanguagePipeline(nn.Module):
             model_name=model_name,
             device=device,
             fine_tune_attention=fine_tune_attention,
-            fine_tune_policy=fine_tune_policy,
         )
 
         self.correlation = VisionLanguageCorrelation(

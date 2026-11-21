@@ -40,31 +40,12 @@ clip:
   #   ViT-L/14
   backbone: "ViT-L/14@336px"
 
-  implementation: "openai_clip"
-
   prompt_template: "A photo of a {}"
 
   # ESC-Net follows CAT-Seg by fine-tuning CLIP
   # attention layers while keeping the remaining
   # CLIP parameters frozen.
   fine_tune_attention: true
-  fine_tune_policy: "catseg_qv"
-
-  # Normalize F_v and F_l before dot product so
-  # correlation is cosine similarity (Eq. 1).
-  normalize_features: true
-
-
-# ============================================================
-# Vision-Language Correlation
-# ============================================================
-
-correlation:
-  method: "cosine"
-
-  # No softmax here.
-  # PPG performs its own softmax / thresholding downstream.
-  apply_softmax: false
 
 
 # ============================================================
@@ -75,16 +56,13 @@ ppg:
   # Paper uses 5 generated objects / pseudo prompts.
   num_objects: 5
 
-  # Softmax over classes at each pixel ("class") or over pixels
-  # within each class map ("spatial"). Not specified by the paper.
-  softmax_dim: "class"
-
   # Correlation is divided by this before the softmax.
   # 0.01 == CLIP's logit scale of 100.
   temperature: 0.01
 
   # Probability threshold for the binary candidate mask.
-  # With softmax_dim="class", alpha >= 0.5 makes classes disjoint.
+  # Softmax over classes per pixel, so alpha >= 0.5 makes classes
+  # disjoint.
   alpha: 0.3
 
   # Lloyd iterations of the batched k-means.

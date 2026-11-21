@@ -583,15 +583,6 @@ class VisionLanguageFusion(nn.Module):
     mlp_ratio : float
         FFN hidden size = mlp_ratio * dim.
 
-    corr_kernel : int
-        Kernel size of the correlation embedding conv (odd, "same"
-        padding). 1 = all runs up to M; 7 = CAT-Seg.
-
-    guidance_dim : int, optional
-        If set, F'_v (3x3 conv + ReLU) and F_l (linear + ReLU) are
-        projected to this width before the VLF, as CAT-Seg does for
-        its appearance / text guidance. None = use them at full width.
-
     class_chunk_size : int, optional
         Classes per call (memory only, same output). None = all.
 
@@ -609,17 +600,10 @@ class VisionLanguageFusion(nn.Module):
         window_size: int = DEFAULT_WINDOW_SIZE,
         shift: bool = False,
         mlp_ratio: float = DEFAULT_MLP_RATIO,
-        corr_kernel: int = 1,
-        guidance_dim: Optional[int] = None,
         class_chunk_size: Optional[int] = 16,
         checkpoint_chunks: bool = False,
     ):
         super().__init__()
-
-        if corr_kernel < 1 or corr_kernel % 2 == 0:
-            raise ValueError(
-                f"corr_kernel must be a positive odd number, got {corr_kernel}."
-            )
 
         vision_dim = dim if vision_dim is None else vision_dim
         text_dim = vision_dim if text_dim is None else text_dim
@@ -631,36 +615,11 @@ class VisionLanguageFusion(nn.Module):
         self.checkpoint_chunks = checkpoint_chunks
 
         # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [W, H, W].
-        # Kernel size not in the paper; CAT-Seg uses 7x7.
-        self.corr_embed = nn.Conv2d(
-            1, dim, kernel_size=corr_kernel, padding=corr_kernel // 2,
-        )
-
-        # [not in paper, CAT-Seg guidance projections] F'_v and F_l
-        # projected to guidance_dim. CAT-Seg projects once for all
-        # layers; here every block has its own, since F'_v changes
-        # from block to block.
-        if guidance_dim is None:
-            self.vision_guidance = None
-            self.text_guidance = None
-            guided_vision_dim = vision_dim
-            guided_text_dim = text_dim
-        else:
-            self.vision_guidance = nn.Sequential(
-                nn.Conv2d(vision_dim, guidance_dim, kernel_size=3, padding=1),
-                nn.ReLU(),
-            )
-            self.text_guidance = nn.Sequential(
-                nn.Linear(text_dim, guidance_dim),
-                nn.ReLU(),
-            )
-            guided_vision_dim = guidance_dim
-            guided_text_dim = guidance_dim
-
-        self.guided_vision_dim = guided_vision_dim
+        # [not in paper] kernel size 1 (CAT-Seg's 7x7: ablation N, no gain).
+        self.corr_embed = nn.Conv2d(1, dim, kernel_size=1)
 
         self.vision_block = VisionAttentionBlock(
-            in_dim=dim + guided_vision_dim,
+            in_dim=dim + vision_dim,
             dim=dim,
             num_heads=num_heads,
             window_size=window_size,
@@ -670,7 +629,7 @@ class VisionLanguageFusion(nn.Module):
 
         self.language_block = LanguageAttentionBlock(
             dim=dim,
-            text_dim=guided_text_dim,
+            text_dim=text_dim,
             num_heads=num_heads,
             mlp_ratio=mlp_ratio,
         )
@@ -723,13 +682,6 @@ class VisionLanguageFusion(nn.Module):
                 f"{num_classes} correlation maps."
             )
 
-        # Projected once here: shared by every class chunk.
-        if self.text_guidance is not None:
-            text_features = self.text_guidance(text_features)
-
-        if self.vision_guidance is not None and not per_class_vision:
-            vision_features = self.vision_guidance(vision_features)
-
         # Classes are independent here: in (b) the keys / values are
         # F_l only. Every chunk therefore gets the FULL F_l, and the
         # chunked result equals the unchunked one.
@@ -780,22 +732,16 @@ class VisionLanguageFusion(nn.Module):
         )
 
         if vision_features.dim() == 4:
-            # Shared F'_v, already projected in forward().
-            vision = vision_features.unsqueeze(1).expand(
+            # Shared F'_v -> one copy per class
+            vision_features = vision_features.unsqueeze(1).expand(
                 -1, num_classes, -1, -1, -1,
-            ).reshape(
-                batch_size * num_classes, self.guided_vision_dim,
-                height, width,
-            )
-        else:
-            vision = vision_features.reshape(
-                batch_size * num_classes, self.vision_dim, height, width,
             )
 
-            if self.vision_guidance is not None:
-                vision = self.vision_guidance(vision)
+        vision = vision_features.reshape(
+            batch_size * num_classes, self.vision_dim, height, width,
+        )
 
-        # [B*Nc, H, W, W + C] (C = guidance_dim if projected)
+        # [B*Nc, H, W, W + C]
         x = torch.cat([embedded, vision], dim=1).permute(0, 2, 3, 1)
 
         # [B*Nc, H, W, W]

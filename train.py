@@ -164,6 +164,8 @@ def main():
             image_dir=f"{root}/images/train2017",
             mask_dir=f"{root}/annotations/train2017",
             image_size=image_size,
+            augment=config["data"].get("augment", False),
+            crop_size=config["data"].get("crop_size", 384),
         ),
         batch_size=train_cfg["batch_size"],
         num_workers=train_cfg["num_workers"],

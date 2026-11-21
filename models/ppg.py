@@ -44,8 +44,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-SOFTMAX_DIMS = ("class", "spatial")
-
 INVALID_POINT_LABEL = -1
 FOREGROUND_POINT_LABEL = 1
 
@@ -287,18 +285,6 @@ class PseudoPromptGenerator(nn.Module):
         between classes, so without a temperature the softmax is
         nearly uniform.
 
-    softmax_dim : str
-        "class":
-            softmax over the Nc classes at every pixel.
-            Gives "probability that this pixel is class n";
-            alpha is then an absolute probability.
-
-        "spatial":
-            softmax over the H*W pixels of each class map, divided
-            by its maximum (peak = 1). alpha is then relative to the
-            peak: 0.5 keeps pixels within temperature * ln 2 of the
-            class's highest correlation.
-
     kmeans_iters : int
         Lloyd iterations for the region clustering.
 
@@ -313,7 +299,6 @@ class PseudoPromptGenerator(nn.Module):
         num_objects: int = 5,
         alpha: float = 0.5,
         temperature: float = 0.01,
-        softmax_dim: str = "class",
         kmeans_iters: int = 10,
         image_size: Union[int, Sequence[int]] = 336,
     ):
@@ -329,16 +314,9 @@ class PseudoPromptGenerator(nn.Module):
                 "temperature must be > 0."
             )
 
-        if softmax_dim not in SOFTMAX_DIMS:
-            raise ValueError(
-                f"softmax_dim must be one of {SOFTMAX_DIMS}, "
-                f"got {softmax_dim!r}."
-            )
-
         self.num_objects = num_objects
         self.alpha = alpha
         self.temperature = temperature
-        self.softmax_dim = softmax_dim
         self.kmeans_iters = kmeans_iters
         self.image_size = self._as_hw(image_size)
 
@@ -361,26 +339,12 @@ class PseudoPromptGenerator(nn.Module):
         correlation: torch.Tensor,
     ) -> torch.Tensor:
         """
-        [B, Nc, H, W] correlation -> [B, Nc, H, W] probability.
+        [B, Nc, H, W] correlation -> [B, Nc, H, W] probability:
+        softmax over the Nc classes at every pixel, so alpha is an
+        absolute probability.
         """
 
-        logits = correlation / self.temperature
-
-        if self.softmax_dim == "class":
-            return logits.softmax(dim=1)
-
-        batch_size, num_classes, height, width = logits.shape
-
-        probability = logits.flatten(2).softmax(dim=-1).view(
-            batch_size,
-            num_classes,
-            height,
-            width,
-        )
-
-        # Peak = 1, so the mask prompt is positive (object) inside the
-        # region; raw values (sum 1 over H*W) all map to SAM background.
-        return probability / probability.amax(dim=(-2, -1), keepdim=True)
+        return (correlation / self.temperature).softmax(dim=1)
 
     # -----------------------------------------------------------------
     # Forward

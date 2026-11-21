@@ -78,12 +78,6 @@ def parse_args():
     parser.add_argument("--num-objects", type=int, default=5)
     parser.add_argument("--alpha", type=float, default=0.5)
     parser.add_argument("--temperature", type=float, default=0.01)
-    parser.add_argument(
-        "--softmax-dim",
-        type=str,
-        default="class",
-        choices=["class", "spatial"],
-    )
     parser.add_argument("--kmeans-iters", type=int, default=10)
 
     parser.add_argument(
@@ -187,7 +181,6 @@ def main():
     print()
     print("PPG:")
     print("  num_objects :", args.num_objects)
-    print("  softmax_dim :", args.softmax_dim)
     print("  temperature :", args.temperature)
     print("  alpha       :", args.alpha)
     print("  kmeans_iters:", args.kmeans_iters)
@@ -225,7 +218,6 @@ def main():
         num_objects=args.num_objects,
         alpha=args.alpha,
         temperature=args.temperature,
-        softmax_dim=args.softmax_dim,
         kmeans_iters=args.kmeans_iters,
         image_size=args.image_size,
     )

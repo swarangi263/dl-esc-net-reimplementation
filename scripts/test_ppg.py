@@ -131,7 +131,6 @@ def test_ppg(device):
         num_objects=NUM_OBJECTS,
         alpha=0.5,
         temperature=0.01,
-        softmax_dim="class",
         kmeans_iters=10,
         image_size=IMAGE_SIZE,
     )
@@ -297,32 +296,6 @@ def test_ppg(device):
             for key in out
         ),
         "deterministic output",
-    )
-
-    # ------------------------------------------------------------
-    # Spatial softmax mode
-    # ------------------------------------------------------------
-
-    ppg_spatial = PseudoPromptGenerator(
-        num_objects=NUM_OBJECTS,
-        alpha=1.0 / (GRID * GRID),
-        temperature=0.01,
-        softmax_dim="spatial",
-        image_size=IMAGE_SIZE,
-    )
-
-    out_spatial = ppg_spatial(corr)
-
-    prob_sum = out_spatial["probability"].flatten(2).sum(-1)
-
-    check(
-        torch.allclose(prob_sum, torch.ones_like(prob_sum), atol=1e-4),
-        "spatial softmax sums to 1 over each class map",
-    )
-
-    check(
-        out_spatial["valid"][0, 0].any().item(),
-        "spatial softmax mode still finds the blobs",
     )
 
     return out

@@ -42,8 +42,6 @@ clip:
   # jobs/train.pbs overrides this with MODEL (default ViT-B/16).
   backbone: "ViT-L/14@336px"
 
-  implementation: "openai_clip"
-
   # [not in paper] Text prompt per class. "A photo of a {}" = all
   # runs so far (this key was not read before ablation M, so earlier
   # runs used the same default). CAT-Seg: "A photo of a {} in the scene".
@@ -54,40 +52,12 @@ clip:
   # CLIP parameters frozen.
   fine_tune_attention: true
 
-  # [paper Sec. 4.3, "the approach of CAT-Seg"] which attention
-  # parameters are trained. "catseg_qv" = Q and V projection weights
-  # only (CAT-Seg CLIP_FINETUNE "attention"). "all_attn" = every
-  # attention parameter (all runs so far except ablations B and C).
-  fine_tune_policy: "catseg_qv"
-
-  # [not in paper, CAT-Seg dense CLIP] run the last vision block on the
-  # value path only (no attention, CLS token as residual), which gives
-  # spatially meaningful patch features.
-  # false = the standard last block.
-  dense_last_layer: true
-
-  # Normalize F_v and F_l before dot product so
-  # correlation is cosine similarity (Eq. 1).
-  normalize_features: true
-
   # [not in paper] F_v given to the first SAM block and VLF. true =
   # L2-normalised (all runs up to N; ~1/sqrt(C) per channel, ~10x
   # smaller than SAM's prompts expect). false = raw F_v after ln_post
   # + projection (CAT-Seg appearance guidance). The correlation is
   # cosine either way. false from run 5 (ablation O).
   normalize_vision_input: false
-
-
-# ============================================================
-# Vision-Language Correlation
-# ============================================================
-
-correlation:
-  method: "cosine"
-
-  # No softmax here.
-  # PPG performs its own softmax / thresholding downstream.
-  apply_softmax: false
 
 
 # ============================================================
@@ -98,16 +68,13 @@ ppg:
   # Paper uses 5 generated objects / pseudo prompts.
   num_objects: 5
 
-  # Softmax over classes at each pixel ("class") or over pixels
-  # within each class map ("spatial"). Not specified by the paper.
-  softmax_dim: "class"
-
   # Correlation is divided by this before the softmax.
   # 0.01 == CLIP's logit scale of 100.
   temperature: 0.01
 
   # Probability threshold for the binary candidate mask.
-  # With softmax_dim="class", alpha >= 0.5 makes classes disjoint.
+  # Softmax over classes per pixel, so alpha >= 0.5 makes classes
+  # disjoint.
   alpha: 0.5
 
   # Lloyd iterations of the batched k-means.
@@ -204,16 +171,6 @@ vlf:
   # [not in paper] Shifted windows in ESC blocks 2 and 4, so the
   # four blocks form two Swin W-MSA / SW-MSA pairs.
   shift_every_other_block: true
-
-  # [not in paper] Kernel size of the correlation embedding conv
-  # (Fig. 4 (a) "Conv", C^n_v&l -> C^n_e). 1 = all runs up to M
-  # (each channel a scaled copy of the correlation); 7 = CAT-Seg.
-  corr_kernel: 1
-
-  # [not in paper, CAT-Seg guidance projections] project F'_v
-  # (3x3 conv + ReLU) and F_l (linear + ReLU) to this width before
-  # each VLF. null = full CLIP width (all runs up to N); CAT-Seg: 128.
-  guidance_dim: null
 
 
 # ============================================================

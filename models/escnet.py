@@ -66,6 +66,28 @@ from models.mask_decoder import (
 )
 
 
+# Options removed after their ablations (see docs/RESULTS.md), with the
+# only value the code still implements. Configs of older runs that set
+# another value would build a different model, so they are rejected.
+REMOVED_OPTIONS = {
+    ("clip", "fine_tune_policy"): "catseg_qv",   # all_attn: A-H, runs 1-3
+    ("clip", "dense_last_layer"): True,          # false: A-F, runs 1-3
+    ("ppg", "softmax_dim"): "class",             # spatial: J, run 2
+    ("vlf", "corr_kernel"): 1,                   # 7: N
+    ("vlf", "guidance_dim"): None,               # 128: F
+}
+
+
+def check_removed_options(config: Dict) -> None:
+    for (section, key), supported in REMOVED_OPTIONS.items():
+        value = config.get(section, {}).get(key, supported)
+        if value != supported:
+            raise ValueError(
+                f"{section}.{key}={value!r} is no longer supported "
+                f"(only {supported!r}); use an older commit for this run."
+            )
+
+
 class ESCNet(nn.Module):
     """
     ESC-Net: Effective SAM Combination for open-vocabulary semantic
@@ -80,7 +102,9 @@ class ESCNet(nn.Module):
         336 (paper Sec. 4.3).
 
     fine_tune_attention : bool
-        True: fine-tune CLIP attention layers (paper Sec. 4.3).
+        True: fine-tune CLIP attention layers, Q/V weights only
+        (paper Sec. 4.3, CAT-Seg policy). The last CLIP vision block
+        always runs on the value path (CAT-Seg dense CLIP).
 
     sam_checkpoint : str, optional
         Official SAM checkpoint. Loaded once and used for the prompt
@@ -108,8 +132,6 @@ class ESCNet(nn.Module):
         image_size: int = 336,
         device: str = "cuda",
         fine_tune_attention: bool = True,
-        clip_fine_tune_policy: str = "all_attn",
-        clip_dense_last_layer: bool = False,
         clip_prompt_template: str = DEFAULT_PROMPT_TEMPLATE,
         clip_normalize_vision_input: bool = True,
         sam_checkpoint: Optional[str] = None,
@@ -122,7 +144,6 @@ class ESCNet(nn.Module):
         num_objects: int = 5,
         ppg_alpha: float = 0.5,
         ppg_temperature: float = 0.01,
-        ppg_softmax_dim: str = "class",
         ppg_kmeans_iters: int = 10,
         mask_logit_eps: float = 1e-4,
         # VLF
@@ -131,8 +152,6 @@ class ESCNet(nn.Module):
         vlf_head_dim: int = DEFAULT_HEAD_DIM,
         vlf_mlp_ratio: float = DEFAULT_MLP_RATIO,
         vlf_shift_every_other_block: bool = True,
-        vlf_corr_kernel: int = 1,
-        vlf_guidance_dim: Optional[int] = None,
         # Decoder
         decoder_dims: Sequence[int] = DEFAULT_DECODER_DIMS,
         skip_dims: Sequence[int] = DEFAULT_SKIP_DIMS,
@@ -160,8 +179,7 @@ class ESCNet(nn.Module):
             model_name=clip_model,
             device=device,
             fine_tune_attention=fine_tune_attention,
-            fine_tune_policy=clip_fine_tune_policy,
-            dense_last_layer=clip_dense_last_layer,
+            dense_last_layer=True,
             prompt_template=clip_prompt_template,
         )
 
@@ -191,20 +209,15 @@ class ESCNet(nn.Module):
         self.dim = dim
         self.vlf_dim = vlf_dim
 
-        # [ablation] True: the L2-normalised F_v goes to the first SAM
-        # block and the VLF (all runs up to N). False: the raw F_v
-        # (after ln_post + projection, CAT-Seg's appearance guidance);
-        # the correlation (Eq. 1) normalises it either way.
+        # [not in paper] True: the L2-normalised F_v goes to the first
+        # SAM block and the VLF (run 4). False: the raw F_v (after
+        # ln_post + projection, CAT-Seg's appearance guidance; runs
+        # 5-7). The correlation (Eq. 1) normalises it either way.
         self.normalize_vision_input = clip_normalize_vision_input
 
-        # [diagnostic, eval only] None, "no_prompts" (PPG prompts
-        # zeroed before the SAM blocks) or "no_sam" (SAM blocks
-        # skipped, F'_v = F_v). Set by evaluate.py --bypass.
-        self.sam_bypass: Optional[str] = None
-
-        # [ablation] VLF of class n reads Conv(F^n_v) instead of the
-        # shared class mean F'_v. F'_v passed to the next block is
-        # unchanged.
+        # [not in paper] VLF of class n reads Conv(F^n_v) instead of
+        # the shared class mean F'_v (run 7). F'_v passed to the next
+        # block is unchanged.
         self.sam_per_class_vlf = sam_per_class_vlf
         self.grid_size = image_size // patch_size
 
@@ -226,7 +239,6 @@ class ESCNet(nn.Module):
             num_objects=num_objects,
             alpha=ppg_alpha,
             temperature=ppg_temperature,
-            softmax_dim=ppg_softmax_dim,
             kmeans_iters=ppg_kmeans_iters,
             image_size=image_size,
         )
@@ -262,8 +274,6 @@ class ESCNet(nn.Module):
                 window_size=vlf_window_size,
                 shift=vlf_shift_every_other_block and (i % 2 == 1),
                 mlp_ratio=vlf_mlp_ratio,
-                corr_kernel=vlf_corr_kernel,
-                guidance_dim=vlf_guidance_dim,
                 class_chunk_size=class_chunk_size,
                 checkpoint_chunks=checkpoint_chunks,
             )
@@ -321,6 +331,8 @@ class ESCNet(nn.Module):
         Keyword overrides take precedence (e.g. clip_model="ViT-B/16").
         """
 
+        check_removed_options(config)
+
         ppg = config.get("ppg", {})
         sam = config.get("sam", {})
         sam_block = config.get("sam_block", {})
@@ -333,8 +345,6 @@ class ESCNet(nn.Module):
             fine_tune_attention=config["clip"].get(
                 "fine_tune_attention", True,
             ),
-            clip_fine_tune_policy=config["clip"].get("fine_tune_policy","all_attn",),
-            clip_dense_last_layer=config["clip"].get("dense_last_layer", False),
             clip_prompt_template=config["clip"].get(
                 "prompt_template", DEFAULT_PROMPT_TEMPLATE,
             ),
@@ -350,7 +360,6 @@ class ESCNet(nn.Module):
             num_objects=ppg.get("num_objects", 5),
             ppg_alpha=ppg.get("alpha", 0.5),
             ppg_temperature=ppg.get("temperature", 0.01),
-            ppg_softmax_dim=ppg.get("softmax_dim", "class"),
             ppg_kmeans_iters=ppg.get("kmeans_iters", 10),
             mask_logit_eps=sam.get("mask_logit_eps", 1e-4),
             vlf_dim=vlf.get("dim"),
@@ -360,8 +369,6 @@ class ESCNet(nn.Module):
             vlf_shift_every_other_block=vlf.get(
                 "shift_every_other_block", True,
             ),
-            vlf_corr_kernel=vlf.get("corr_kernel", 1),
-            vlf_guidance_dim=vlf.get("guidance_dim"),
             decoder_dims=tuple(
                 decoder.get("decoder_dims", DEFAULT_DECODER_DIMS)
             ),
@@ -447,19 +454,10 @@ class ESCNet(nn.Module):
             ppg_out["masks"],
         )
 
-        if self.sam_bypass == "no_prompts":
-            prompts = {
-                **prompts,
-                "sparse": torch.zeros_like(prompts["sparse"]),
-                "dense": torch.zeros_like(prompts["dense"]),
-            }
-
         # VLF image input: F'_v, or one map per class (per_class_vlf)
         vlf_vision = None
 
-        if self.sam_bypass == "no_sam":
-            refined_vision = vision_features
-        elif self.sam_per_class_vlf:
+        if self.sam_per_class_vlf:
             refined_vision, vlf_vision = (
                 self.sam_blocks[index].forward_per_class(
                     vision_features,
