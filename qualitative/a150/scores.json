@@ -1,0 +1,1359 @@
+{
+ "benchmark": "a150",
+ "class_names": [
+  "wall",
+  "building",
+  "sky",
+  "floor",
+  "tree",
+  "ceiling",
+  "road",
+  "bed",
+  "windowpane",
+  "grass",
+  "cabinet",
+  "sidewalk",
+  "person",
+  "earth",
+  "door",
+  "table",
+  "mountain",
+  "plant",
+  "curtain",
+  "chair",
+  "car",
+  "water",
+  "painting",
+  "sofa",
+  "shelf",
+  "house",
+  "sea",
+  "mirror",
+  "rug",
+  "field",
+  "armchair",
+  "seat",
+  "fence",
+  "desk",
+  "rock",
+  "wardrobe",
+  "lamp",
+  "bathtub",
+  "railing",
+  "cushion",
+  "base",
+  "box",
+  "column",
+  "signboard",
+  "chest of drawers",
+  "counter",
+  "sand",
+  "sink",
+  "skyscraper",
+  "fireplace",
+  "refrigerator",
+  "grandstand",
+  "path",
+  "stairs",
+  "runway",
+  "case",
+  "pool table",
+  "pillow",
+  "screen door",
+  "stairway",
+  "river",
+  "bridge",
+  "bookcase",
+  "blind",
+  "coffee table",
+  "toilet",
+  "flower",
+  "book",
+  "hill",
+  "bench",
+  "countertop",
+  "stove",
+  "palm",
+  "kitchen island",
+  "computer",
+  "swivel chair",
+  "boat",
+  "bar",
+  "arcade machine",
+  "hovel",
+  "bus",
+  "towel",
+  "light",
+  "truck",
+  "tower",
+  "chandelier",
+  "awning",
+  "streetlight",
+  "booth",
+  "television receiver",
+  "airplane",
+  "dirt track",
+  "apparel",
+  "pole",
+  "land",
+  "bannister",
+  "escalator",
+  "ottoman",
+  "bottle",
+  "buffet",
+  "poster",
+  "stage",
+  "van",
+  "ship",
+  "fountain",
+  "conveyer belt",
+  "canopy",
+  "washer",
+  "plaything",
+  "swimming pool",
+  "stool",
+  "barrel",
+  "basket",
+  "waterfall",
+  "tent",
+  "bag",
+  "minibike",
+  "cradle",
+  "oven",
+  "ball",
+  "food",
+  "step",
+  "tank",
+  "trade name",
+  "microwave",
+  "pot",
+  "animal",
+  "bicycle",
+  "lake",
+  "dishwasher",
+  "screen",
+  "blanket",
+  "sculpture",
+  "hood",
+  "sconce",
+  "vase",
+  "traffic light",
+  "tray",
+  "ashcan",
+  "fan",
+  "pier",
+  "crt screen",
+  "plate",
+  "monitor",
+  "bulletin board",
+  "shower",
+  "radiator",
+  "glass",
+  "clock",
+  "flag"
+ ],
+ "checkpoint": "/home/users/ntu/ananyaan/scratch/escnet_runs/run6_catseg_skips/best.pth",
+ "sliding_window": true,
+ "images": [
+  {
+   "id": "ADE_val_00000001",
+   "miou_pred": 0.5502164818403952,
+   "miou_corr": 0.5822890504378219,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000002",
+   "miou_pred": 0.40299760003253243,
+   "miou_corr": 0.42649509548956477,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000003",
+   "miou_pred": 0.4339334383970963,
+   "miou_corr": 0.4011162057196591,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000004",
+   "miou_pred": 0.5889970342503623,
+   "miou_corr": 0.47256072128127047,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000005",
+   "miou_pred": 0.4648698765214621,
+   "miou_corr": 0.38845354770797436,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000006",
+   "miou_pred": 0.3359149319549534,
+   "miou_corr": 0.2899824794034863,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000007",
+   "miou_pred": 0.7056614744096545,
+   "miou_corr": 0.5793144748236132,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000008",
+   "miou_pred": 0.429919043049488,
+   "miou_corr": 0.4711223500268767,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000009",
+   "miou_pred": 0.33576776102562883,
+   "miou_corr": 0.23334608143473098,
+   "num_classes": 14
+  },
+  {
+   "id": "ADE_val_00000010",
+   "miou_pred": 0.21093292629021018,
+   "miou_corr": 0.15992447709118487,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000011",
+   "miou_pred": 0.6075033494203095,
+   "miou_corr": 0.5263958514421642,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000012",
+   "miou_pred": 0.42649493942706007,
+   "miou_corr": 0.4336157918154205,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000013",
+   "miou_pred": 0.5190223794159482,
+   "miou_corr": 0.4402274476920057,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000014",
+   "miou_pred": 0.4689238732307894,
+   "miou_corr": 0.3835811700787612,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000015",
+   "miou_pred": 0.1846857751482988,
+   "miou_corr": 0.222198747080922,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000016",
+   "miou_pred": 0.45025752818278936,
+   "miou_corr": 0.35407277693660616,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000017",
+   "miou_pred": 0.4617299795433489,
+   "miou_corr": 0.42991584944355105,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000018",
+   "miou_pred": 0.32871217431254457,
+   "miou_corr": 0.2896659737899879,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000019",
+   "miou_pred": 0.5587724846858707,
+   "miou_corr": 0.47050162503042064,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000020",
+   "miou_pred": 0.5880679420099713,
+   "miou_corr": 0.5196485546534021,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000021",
+   "miou_pred": 0.3044027044746234,
+   "miou_corr": 0.28481684712302485,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000022",
+   "miou_pred": 0.7328590497320672,
+   "miou_corr": 0.5780476847800116,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000023",
+   "miou_pred": 0.5356883665276215,
+   "miou_corr": 0.5465032289505494,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000024",
+   "miou_pred": 0.9818995057809796,
+   "miou_corr": 0.874511565256054,
+   "num_classes": 2
+  },
+  {
+   "id": "ADE_val_00000025",
+   "miou_pred": 0.33348429130589174,
+   "miou_corr": 0.2658135074572649,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000026",
+   "miou_pred": 0.922653552462037,
+   "miou_corr": 0.8453143556125412,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000027",
+   "miou_pred": 0.6678737696205637,
+   "miou_corr": 0.6159097970091588,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000028",
+   "miou_pred": 0.1979504303576561,
+   "miou_corr": 0.19802674506626494,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000029",
+   "miou_pred": 0.5668146618436304,
+   "miou_corr": 0.614457482798545,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000030",
+   "miou_pred": 0.24109841229548898,
+   "miou_corr": 0.15452721853417103,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000031",
+   "miou_pred": 0.4107616293818285,
+   "miou_corr": 0.3227676928747224,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000032",
+   "miou_pred": 0.348327640386439,
+   "miou_corr": 0.28076266198928906,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000033",
+   "miou_pred": 0.9363660786661531,
+   "miou_corr": 0.8127656243536514,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000034",
+   "miou_pred": 0.9136360572647382,
+   "miou_corr": 0.7701966017616001,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000035",
+   "miou_pred": 0.7481153683862282,
+   "miou_corr": 0.6081819424577749,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000036",
+   "miou_pred": 0.5777995205262331,
+   "miou_corr": 0.44952102278324824,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000037",
+   "miou_pred": 0.6195893128420082,
+   "miou_corr": 0.5431779088204676,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000038",
+   "miou_pred": 0.23050897144614543,
+   "miou_corr": 0.2069431281612488,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000039",
+   "miou_pred": 0.5999713511719912,
+   "miou_corr": 0.4644432730356672,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000040",
+   "miou_pred": 0.5622385843495201,
+   "miou_corr": 0.35388145623705003,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000041",
+   "miou_pred": 0.7364219282341871,
+   "miou_corr": 0.7043411036122219,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000042",
+   "miou_pred": 0.6785249429506195,
+   "miou_corr": 0.6036780615229524,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000043",
+   "miou_pred": 0.7686357180439202,
+   "miou_corr": 0.602992353751631,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000044",
+   "miou_pred": 0.4434052405750843,
+   "miou_corr": 0.34189092416712763,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000045",
+   "miou_pred": 0.6339989172381326,
+   "miou_corr": 0.5601010431490812,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000046",
+   "miou_pred": 0.5807291101848737,
+   "miou_corr": 0.48023203752570753,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000047",
+   "miou_pred": 0.5107240913938303,
+   "miou_corr": 0.43232625745223835,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000048",
+   "miou_pred": 0.7119464679541655,
+   "miou_corr": 0.5980890614930903,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000049",
+   "miou_pred": 0.396396851723762,
+   "miou_corr": 0.41717336111949926,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000050",
+   "miou_pred": 0.512798790673359,
+   "miou_corr": 0.4082265300982193,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000051",
+   "miou_pred": 0.6388388334586138,
+   "miou_corr": 0.5152884378271547,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000052",
+   "miou_pred": 0.456021255000259,
+   "miou_corr": 0.37184372726271664,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000053",
+   "miou_pred": 0.7656154458685664,
+   "miou_corr": 0.5906247942944328,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000054",
+   "miou_pred": 0.026192693561359694,
+   "miou_corr": 0.04529656075061456,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000055",
+   "miou_pred": 0.7993391903916971,
+   "miou_corr": 0.6168014195190981,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000056",
+   "miou_pred": 0.3919894611947591,
+   "miou_corr": 0.4151193783668861,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000057",
+   "miou_pred": 0.6300082875443019,
+   "miou_corr": 0.4841882319632664,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000058",
+   "miou_pred": 0.3015912246014051,
+   "miou_corr": 0.31675639747424394,
+   "num_classes": 2
+  },
+  {
+   "id": "ADE_val_00000059",
+   "miou_pred": 0.28534078077019875,
+   "miou_corr": 0.2634325466775967,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000060",
+   "miou_pred": 0.04138174232977272,
+   "miou_corr": 0.254549985934018,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000061",
+   "miou_pred": 0.629862310544553,
+   "miou_corr": 0.48057463121467264,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000062",
+   "miou_pred": 0.6486442916840918,
+   "miou_corr": 0.453499633096442,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000063",
+   "miou_pred": 0.3689430587365079,
+   "miou_corr": 0.28217574177900673,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000064",
+   "miou_pred": 0.6543119822835524,
+   "miou_corr": 0.6194798922666547,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000065",
+   "miou_pred": 0.30258156249520396,
+   "miou_corr": 0.2664952696136342,
+   "num_classes": 17
+  },
+  {
+   "id": "ADE_val_00000066",
+   "miou_pred": 0.6347205842765175,
+   "miou_corr": 0.5592156594289842,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000067",
+   "miou_pred": 0.44551850799377124,
+   "miou_corr": 0.37393827839550936,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000068",
+   "miou_pred": 0.17003824834087458,
+   "miou_corr": 0.1860627834255189,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000069",
+   "miou_pred": 0.222816255947712,
+   "miou_corr": 0.22702281439850408,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000070",
+   "miou_pred": 0.23762428743396127,
+   "miou_corr": 0.2752471704883675,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000071",
+   "miou_pred": 0.526378061895908,
+   "miou_corr": 0.488786294339792,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000072",
+   "miou_pred": 0.2457903066132627,
+   "miou_corr": 0.22544446548943195,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000073",
+   "miou_pred": 0.4618329076200878,
+   "miou_corr": 0.4403514972266524,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000074",
+   "miou_pred": 0.4917016567049054,
+   "miou_corr": 0.5086395008691359,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000075",
+   "miou_pred": 0.8753010813282454,
+   "miou_corr": 0.7508547565049026,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000076",
+   "miou_pred": 0.4755557455443949,
+   "miou_corr": 0.4182747392072658,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000077",
+   "miou_pred": 0.4244291346695911,
+   "miou_corr": 0.4750754983237572,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000078",
+   "miou_pred": 0.5308667714484423,
+   "miou_corr": 0.44278689433784235,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000079",
+   "miou_pred": 0.356814579450388,
+   "miou_corr": 0.34216231107705647,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000080",
+   "miou_pred": 0.35436686796558764,
+   "miou_corr": 0.39750509251872485,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000081",
+   "miou_pred": 0.5438699700662121,
+   "miou_corr": 0.4324272054889628,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000082",
+   "miou_pred": 0.7987594083585243,
+   "miou_corr": 0.6545316837236085,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000083",
+   "miou_pred": 0.5296884769644001,
+   "miou_corr": 0.5388972068087783,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000084",
+   "miou_pred": 0.35290577254094474,
+   "miou_corr": 0.32870569065828154,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000085",
+   "miou_pred": 0.6608681911411121,
+   "miou_corr": 0.5567361105051233,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000086",
+   "miou_pred": 0.6207670187133582,
+   "miou_corr": 0.6374898028086612,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000087",
+   "miou_pred": 0.6813789927602455,
+   "miou_corr": 0.5481645166927395,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000088",
+   "miou_pred": 0.662629596249241,
+   "miou_corr": 0.49494468658513296,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000089",
+   "miou_pred": 0.3782068133409563,
+   "miou_corr": 0.3491062010850817,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000090",
+   "miou_pred": 0.3916614578027316,
+   "miou_corr": 0.40966602880811237,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000091",
+   "miou_pred": 0.6842837218661563,
+   "miou_corr": 0.6279337127233302,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000092",
+   "miou_pred": 0.5976806010849972,
+   "miou_corr": 0.45018450259659537,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000093",
+   "miou_pred": 0.5232163569172711,
+   "miou_corr": 0.479353797590159,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000094",
+   "miou_pred": 0.4188317956401443,
+   "miou_corr": 0.3147703036358315,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000095",
+   "miou_pred": 0.49853658003866685,
+   "miou_corr": 0.4210222148792063,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000096",
+   "miou_pred": 0.9173147449160753,
+   "miou_corr": 0.8400576971259336,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000097",
+   "miou_pred": 0.6642081324822742,
+   "miou_corr": 0.5303603568726512,
+   "num_classes": 14
+  },
+  {
+   "id": "ADE_val_00000098",
+   "miou_pred": 0.6388351878873132,
+   "miou_corr": 0.5313949656573835,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000099",
+   "miou_pred": 0.6124863676932782,
+   "miou_corr": 0.5660850244296144,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000100",
+   "miou_pred": 0.466439953550934,
+   "miou_corr": 0.39323634829418896,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000101",
+   "miou_pred": 0.45821765424895783,
+   "miou_corr": 0.41688061924078434,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000102",
+   "miou_pred": 0.5099494040288237,
+   "miou_corr": 0.44460231367050157,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000103",
+   "miou_pred": 0.5389043874692104,
+   "miou_corr": 0.4771412117540958,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000104",
+   "miou_pred": 0.6774668193344908,
+   "miou_corr": 0.6184942495794499,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000105",
+   "miou_pred": 0.7195637018826736,
+   "miou_corr": 0.5107632125925057,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000106",
+   "miou_pred": 0.6885760146814187,
+   "miou_corr": 0.5897390707677673,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000107",
+   "miou_pred": 0.4133337688107309,
+   "miou_corr": 0.33753493684586033,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000108",
+   "miou_pred": 0.44858122462966527,
+   "miou_corr": 0.35668908584913334,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000109",
+   "miou_pred": 0.27939761045711475,
+   "miou_corr": 0.23890855459557006,
+   "num_classes": 3
+  },
+  {
+   "id": "ADE_val_00000110",
+   "miou_pred": 0.4489910748073844,
+   "miou_corr": 0.42749845265552316,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000111",
+   "miou_pred": 0.3689041470531669,
+   "miou_corr": 0.2324788083910408,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000112",
+   "miou_pred": 0.6464960846962124,
+   "miou_corr": 0.6592148949652061,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000113",
+   "miou_pred": 0.9464775125121284,
+   "miou_corr": 0.6911005675147672,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000114",
+   "miou_pred": 0.46179440125051097,
+   "miou_corr": 0.4353922390516843,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000115",
+   "miou_pred": 0.6924701493078889,
+   "miou_corr": 0.4493025790600483,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000116",
+   "miou_pred": 0.3895104245766371,
+   "miou_corr": 0.3445703088136568,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000117",
+   "miou_pred": 0.456133347964954,
+   "miou_corr": 0.4046622922624152,
+   "num_classes": 14
+  },
+  {
+   "id": "ADE_val_00000118",
+   "miou_pred": 0.421064010658127,
+   "miou_corr": 0.36683895200048766,
+   "num_classes": 17
+  },
+  {
+   "id": "ADE_val_00000119",
+   "miou_pred": 0.6219892988243159,
+   "miou_corr": 0.5233558586257385,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000120",
+   "miou_pred": 0.582690810325576,
+   "miou_corr": 0.46538668303392783,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000121",
+   "miou_pred": 0.5033986802143484,
+   "miou_corr": 0.3955106152792592,
+   "num_classes": 22
+  },
+  {
+   "id": "ADE_val_00000122",
+   "miou_pred": 0.6725042627836624,
+   "miou_corr": 0.6803069903302459,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000123",
+   "miou_pred": 0.5844391142150129,
+   "miou_corr": 0.5695349683345936,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000124",
+   "miou_pred": 0.27853256077088095,
+   "miou_corr": 0.27787331290662726,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000125",
+   "miou_pred": 0.2772627520282081,
+   "miou_corr": 0.25372098592521725,
+   "num_classes": 17
+  },
+  {
+   "id": "ADE_val_00000126",
+   "miou_pred": 0.6484256937457756,
+   "miou_corr": 0.4361718443973093,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000127",
+   "miou_pred": 0.2867570507118221,
+   "miou_corr": 0.26606343061713084,
+   "num_classes": 24
+  },
+  {
+   "id": "ADE_val_00000128",
+   "miou_pred": 0.4498674750136032,
+   "miou_corr": 0.44213847095662046,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000129",
+   "miou_pred": 0.47122644328270574,
+   "miou_corr": 0.3227787416718846,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000130",
+   "miou_pred": 0.44258756042281794,
+   "miou_corr": 0.3674884758258357,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000131",
+   "miou_pred": 0.5670533526342295,
+   "miou_corr": 0.4465989578929115,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000132",
+   "miou_pred": 0.47906744364862885,
+   "miou_corr": 0.4180116487892709,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000133",
+   "miou_pred": 0.6835754031289147,
+   "miou_corr": 0.5331472657028657,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000134",
+   "miou_pred": 0.4124936911764745,
+   "miou_corr": 0.419970365530134,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000135",
+   "miou_pred": 0.3918158374360576,
+   "miou_corr": 0.3133592526428326,
+   "num_classes": 17
+  },
+  {
+   "id": "ADE_val_00000136",
+   "miou_pred": 0.5228848959016037,
+   "miou_corr": 0.4272851944335677,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000137",
+   "miou_pred": 0.409158604803617,
+   "miou_corr": 0.4282028742160561,
+   "num_classes": 20
+  },
+  {
+   "id": "ADE_val_00000138",
+   "miou_pred": 0.4521637704913983,
+   "miou_corr": 0.4205487260391882,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000139",
+   "miou_pred": 0.447836653702545,
+   "miou_corr": 0.40777048505837776,
+   "num_classes": 20
+  },
+  {
+   "id": "ADE_val_00000140",
+   "miou_pred": 0.516596462732837,
+   "miou_corr": 0.478308727706664,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000141",
+   "miou_pred": 0.5888912562604647,
+   "miou_corr": 0.4717002133770239,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000142",
+   "miou_pred": 0.6324216374421086,
+   "miou_corr": 0.5343275899685972,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000143",
+   "miou_pred": 0.4229315422458402,
+   "miou_corr": 0.42157156018958064,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000144",
+   "miou_pred": 0.5946672813784787,
+   "miou_corr": 0.4548521272880429,
+   "num_classes": 17
+  },
+  {
+   "id": "ADE_val_00000145",
+   "miou_pred": 0.36387769644545664,
+   "miou_corr": 0.38875484921677755,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000146",
+   "miou_pred": 0.3889293751764012,
+   "miou_corr": 0.32207886212009323,
+   "num_classes": 19
+  },
+  {
+   "id": "ADE_val_00000147",
+   "miou_pred": 0.5539236835264686,
+   "miou_corr": 0.45899648272606725,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000148",
+   "miou_pred": 0.42195683683679,
+   "miou_corr": 0.37571186359658865,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000149",
+   "miou_pred": 0.5527733537729401,
+   "miou_corr": 0.5035435937439943,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000150",
+   "miou_pred": 0.6634013483177,
+   "miou_corr": 0.6198257332087186,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000151",
+   "miou_pred": 0.568009475622756,
+   "miou_corr": 0.4909252103042122,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000152",
+   "miou_pred": 0.6723152893012431,
+   "miou_corr": 0.5955463540512931,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000153",
+   "miou_pred": 0.7474145056049512,
+   "miou_corr": 0.6280075585758245,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000154",
+   "miou_pred": 0.41683973501007415,
+   "miou_corr": 0.38670851332564177,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000155",
+   "miou_pred": 0.43783463094746033,
+   "miou_corr": 0.400901381684894,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000156",
+   "miou_pred": 0.435257674131455,
+   "miou_corr": 0.5010337410848724,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000157",
+   "miou_pred": 0.7285052240315155,
+   "miou_corr": 0.543967067256141,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000158",
+   "miou_pred": 0.5035175228865546,
+   "miou_corr": 0.455775777865482,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000159",
+   "miou_pred": 0.6501113001310573,
+   "miou_corr": 0.44590453083894066,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000160",
+   "miou_pred": 0.4000504690221136,
+   "miou_corr": 0.3301362358378727,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000161",
+   "miou_pred": 0.5037222163043603,
+   "miou_corr": 0.40147104897975766,
+   "num_classes": 20
+  },
+  {
+   "id": "ADE_val_00000162",
+   "miou_pred": 0.47984184280477954,
+   "miou_corr": 0.38818202079146463,
+   "num_classes": 14
+  },
+  {
+   "id": "ADE_val_00000163",
+   "miou_pred": 0.36284489134112685,
+   "miou_corr": 0.3577223592142529,
+   "num_classes": 16
+  },
+  {
+   "id": "ADE_val_00000164",
+   "miou_pred": 0.8888559877199663,
+   "miou_corr": 0.7516597031241767,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000165",
+   "miou_pred": 0.5743737125709579,
+   "miou_corr": 0.5642503639774087,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000166",
+   "miou_pred": 0.6349023221595314,
+   "miou_corr": 0.5127357439645975,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000167",
+   "miou_pred": 0.5384264223766919,
+   "miou_corr": 0.44380339905753613,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000168",
+   "miou_pred": 0.37159436358300707,
+   "miou_corr": 0.3015296866393132,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000169",
+   "miou_pred": 0.47746825920416786,
+   "miou_corr": 0.4281857167594297,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000170",
+   "miou_pred": 0.43891972197546425,
+   "miou_corr": 0.3916061857822578,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000171",
+   "miou_pred": 0.5084616174065848,
+   "miou_corr": 0.44337592267205445,
+   "num_classes": 15
+  },
+  {
+   "id": "ADE_val_00000172",
+   "miou_pred": 0.6425007896093797,
+   "miou_corr": 0.5307959161269101,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000173",
+   "miou_pred": 0.5073016303128178,
+   "miou_corr": 0.49361324215073027,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000174",
+   "miou_pred": 0.3373435300158336,
+   "miou_corr": 0.296207136759942,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000175",
+   "miou_pred": 0.6702181780912576,
+   "miou_corr": 0.6141723779541808,
+   "num_classes": 11
+  },
+  {
+   "id": "ADE_val_00000176",
+   "miou_pred": 0.5344419032113238,
+   "miou_corr": 0.4430899097063479,
+   "num_classes": 13
+  },
+  {
+   "id": "ADE_val_00000177",
+   "miou_pred": 0.4460140275508362,
+   "miou_corr": 0.36584151702211526,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000178",
+   "miou_pred": 0.920135562073659,
+   "miou_corr": 0.732358951548862,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000179",
+   "miou_pred": 0.34053026972191214,
+   "miou_corr": 0.27727609312745505,
+   "num_classes": 21
+  },
+  {
+   "id": "ADE_val_00000180",
+   "miou_pred": 0.5920121581864197,
+   "miou_corr": 0.4510553223435524,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000181",
+   "miou_pred": 0.37305917880863965,
+   "miou_corr": 0.36473024221815026,
+   "num_classes": 16
+  },
+  {
+   "id": "ADE_val_00000182",
+   "miou_pred": 0.7160024065016737,
+   "miou_corr": 0.6005025025785369,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000183",
+   "miou_pred": 0.5164936637723099,
+   "miou_corr": 0.4429650302784375,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000184",
+   "miou_pred": 0.6667465126994899,
+   "miou_corr": 0.481314268953642,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000185",
+   "miou_pred": 0.5597275341679963,
+   "miou_corr": 0.421554069094728,
+   "num_classes": 12
+  },
+  {
+   "id": "ADE_val_00000186",
+   "miou_pred": 0.7480522089617885,
+   "miou_corr": 0.48667871979690897,
+   "num_classes": 2
+  },
+  {
+   "id": "ADE_val_00000187",
+   "miou_pred": 0.3779295176762617,
+   "miou_corr": 0.4143635140635563,
+   "num_classes": 5
+  },
+  {
+   "id": "ADE_val_00000188",
+   "miou_pred": 0.6074396441383617,
+   "miou_corr": 0.475103334542286,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000189",
+   "miou_pred": 0.25844226384034535,
+   "miou_corr": 0.24317287684477495,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000190",
+   "miou_pred": 0.6275578474306932,
+   "miou_corr": 0.5054547415029841,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000191",
+   "miou_pred": 0.33595509444215954,
+   "miou_corr": 0.2840808593319534,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000192",
+   "miou_pred": 0.2396875881205335,
+   "miou_corr": 0.23041145754584366,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000193",
+   "miou_pred": 0.24325029511995735,
+   "miou_corr": 0.22574844367427624,
+   "num_classes": 7
+  },
+  {
+   "id": "ADE_val_00000194",
+   "miou_pred": 0.7634530382932234,
+   "miou_corr": 0.7735576424456196,
+   "num_classes": 4
+  },
+  {
+   "id": "ADE_val_00000195",
+   "miou_pred": 0.6176340479909198,
+   "miou_corr": 0.5744581707781682,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000196",
+   "miou_pred": 0.2768264953605675,
+   "miou_corr": 0.33896141548224956,
+   "num_classes": 6
+  },
+  {
+   "id": "ADE_val_00000197",
+   "miou_pred": 0.4834392043770306,
+   "miou_corr": 0.38496146703559353,
+   "num_classes": 10
+  },
+  {
+   "id": "ADE_val_00000198",
+   "miou_pred": 0.4117919786954242,
+   "miou_corr": 0.42218944671504455,
+   "num_classes": 9
+  },
+  {
+   "id": "ADE_val_00000199",
+   "miou_pred": 0.413069450229765,
+   "miou_corr": 0.4128547023009531,
+   "num_classes": 8
+  },
+  {
+   "id": "ADE_val_00000200",
+   "miou_pred": 0.6818423793848183,
+   "miou_corr": 0.567328280647752,
+   "num_classes": 6
+  }
+ ]
+}
