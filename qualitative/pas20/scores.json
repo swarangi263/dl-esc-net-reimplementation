@@ -1,0 +1,1229 @@
+{
+ "benchmark": "pas20",
+ "class_names": [
+  "aeroplane",
+  "bicycle",
+  "bird",
+  "boat",
+  "bottle",
+  "bus",
+  "car",
+  "cat",
+  "chair",
+  "cow",
+  "diningtable",
+  "dog",
+  "horse",
+  "motorbike",
+  "person",
+  "pottedplant",
+  "sheep",
+  "sofa",
+  "train",
+  "tvmonitor"
+ ],
+ "checkpoint": "/home/users/ntu/ananyaan/scratch/escnet_runs/run6_catseg_skips/best.pth",
+ "sliding_window": true,
+ "images": [
+  {
+   "id": "2007_000033",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9998383812263633,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000042",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9985478308222908,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000061",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9995257516835815,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000123",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000129",
+   "miou_pred": 0.9490063191195772,
+   "miou_corr": 0.9037119399970033,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000175",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9907814384067836,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000187",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9974285547308749,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000323",
+   "miou_pred": 0.9999365553801037,
+   "miou_corr": 0.9972366343334085,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000332",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9626099068512232,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000346",
+   "miou_pred": 0.9997422597127656,
+   "miou_corr": 0.9913250030607681,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000452",
+   "miou_pred": 0.460849478390462,
+   "miou_corr": 0.5169419520698441,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000464",
+   "miou_pred": 1.0,
+   "miou_corr": 0.984472049689441,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000491",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9846799711770419,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000529",
+   "miou_pred": 0.961766209572367,
+   "miou_corr": 0.5474065132145389,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000559",
+   "miou_pred": 1.0,
+   "miou_corr": 0.5712777873302056,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000572",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9987871437234688,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000629",
+   "miou_pred": 0.4853788687299893,
+   "miou_corr": 0.5343472679356649,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000636",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9999241063522983,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000661",
+   "miou_pred": 0.9571909254887437,
+   "miou_corr": 0.8197829496009551,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_000663",
+   "miou_pred": 0.9225353595381411,
+   "miou_corr": 0.8334137364890499,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000676",
+   "miou_pred": 0.9991000553812073,
+   "miou_corr": 0.9523490862100794,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000727",
+   "miou_pred": 0.9941977380744413,
+   "miou_corr": 0.8835566252653421,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_000762",
+   "miou_pred": 0.9979645187615507,
+   "miou_corr": 0.9330301002261191,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_000783",
+   "miou_pred": 0.9108143961888538,
+   "miou_corr": 0.7929102590785759,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000799",
+   "miou_pred": 0.9632341604691005,
+   "miou_corr": 0.9385641127004769,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000804",
+   "miou_pred": 0.3860098164350704,
+   "miou_corr": 0.33345167114364593,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000830",
+   "miou_pred": 0.8718400125742416,
+   "miou_corr": 0.7841892728054939,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000837",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000847",
+   "miou_pred": 0.96270558083689,
+   "miou_corr": 0.8734962923848639,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000862",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9327174788562224,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_000925",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9907206449041059,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_000999",
+   "miou_pred": 0.9964559685323364,
+   "miou_corr": 0.9523740679287338,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001154",
+   "miou_pred": 0.9940040140491722,
+   "miou_corr": 0.9653451691698913,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001175",
+   "miou_pred": 0.9989550679205852,
+   "miou_corr": 0.9927435272262859,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001239",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9962311557788944,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001284",
+   "miou_pred": 0.9998987056837366,
+   "miou_corr": 0.9861451885199775,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001288",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001289",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001299",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9932169399551728,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001311",
+   "miou_pred": 0.9027295858629119,
+   "miou_corr": 0.765119736434632,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001321",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9895260989010989,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001377",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001408",
+   "miou_pred": 0.9853660435948232,
+   "miou_corr": 0.9094471934346204,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_001423",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001430",
+   "miou_pred": 0.978958612704572,
+   "miou_corr": 0.9573458558702143,
+   "num_classes": 4
+  },
+  {
+   "id": "2007_001457",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9165968731496846,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001458",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9937532393136747,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001526",
+   "miou_pred": 0.9999580949986381,
+   "miou_corr": 0.9957466423617659,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001568",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001585",
+   "miou_pred": 0.987425872939162,
+   "miou_corr": 0.7418072829544724,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_001586",
+   "miou_pred": 0.9257994172433948,
+   "miou_corr": 0.8364717570949007,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001587",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001594",
+   "miou_pred": 0.9986244266805159,
+   "miou_corr": 0.9274155899152027,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_001630",
+   "miou_pred": 0.968644462351949,
+   "miou_corr": 0.8852412419534871,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001677",
+   "miou_pred": 0.9887330089961985,
+   "miou_corr": 0.9712951509190597,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001678",
+   "miou_pred": 0.8892410327548422,
+   "miou_corr": 0.8028476552639523,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_001717",
+   "miou_pred": 0.9921462957672841,
+   "miou_corr": 0.9514863675218592,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_001733",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001761",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001763",
+   "miou_pred": 0.9813900121621506,
+   "miou_corr": 0.9403302759087566,
+   "num_classes": 4
+  },
+  {
+   "id": "2007_001774",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_001884",
+   "miou_pred": 0.9990279032983566,
+   "miou_corr": 0.9838283439200117,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_001955",
+   "miou_pred": 0.9984544049459042,
+   "miou_corr": 0.955177743431221,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002046",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9938285766724787,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002094",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002119",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9985085620466225,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002132",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9980169971671388,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002260",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002266",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9996528982992017,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002268",
+   "miou_pred": 0.9795402158146617,
+   "miou_corr": 0.9068338770752895,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_002284",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9937375716024099,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002376",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002378",
+   "miou_pred": 0.9535815970223707,
+   "miou_corr": 0.90156665360925,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002387",
+   "miou_pred": 0.9877121352067473,
+   "miou_corr": 0.8837402539194097,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002400",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9965593803494857,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002412",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002426",
+   "miou_pred": 0.9998325893902126,
+   "miou_corr": 0.9258170784673594,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002427",
+   "miou_pred": 0.9984911257736178,
+   "miou_corr": 0.9650413772112353,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002445",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9975686035202808,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002470",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9915875725503585,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002539",
+   "miou_pred": 0.9653129548734423,
+   "miou_corr": 0.8557288177104154,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002565",
+   "miou_pred": 0.9916367594071425,
+   "miou_corr": 0.8248713771273661,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002597",
+   "miou_pred": 0.9810105937984859,
+   "miou_corr": 0.9495874772748885,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002618",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9991209380633819,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002619",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002624",
+   "miou_pred": 0.9848802521353229,
+   "miou_corr": 0.9401850393033498,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002643",
+   "miou_pred": 0.9439985083255751,
+   "miou_corr": 0.921157411762222,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_002648",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9905657621871076,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002719",
+   "miou_pred": 0.5072127463580206,
+   "miou_corr": 0.8224567771847389,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002728",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9550702048848924,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002823",
+   "miou_pred": 0.9638245582091475,
+   "miou_corr": 0.9241917272208348,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_002824",
+   "miou_pred": 0.9992968421821635,
+   "miou_corr": 0.9982375394955527,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002852",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9979285735885572,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_002903",
+   "miou_pred": 1.0,
+   "miou_corr": 0.993569415081043,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003011",
+   "miou_pred": 0.9643621981545318,
+   "miou_corr": 0.8762975496305185,
+   "num_classes": 4
+  },
+  {
+   "id": "2007_003020",
+   "miou_pred": 0.9995966852490109,
+   "miou_corr": 0.9500555022832354,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003022",
+   "miou_pred": 0.9849557118087708,
+   "miou_corr": 0.9803533401365456,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003051",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9712368168744008,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003088",
+   "miou_pred": 0.8872972969346954,
+   "miou_corr": 0.8571186745942911,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003101",
+   "miou_pred": 1.0,
+   "miou_corr": 0.7304935602262226,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003106",
+   "miou_pred": 0.9732165426675152,
+   "miou_corr": 0.9259831719921159,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003110",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003131",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9837775202780996,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003134",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9999695789729861,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003137",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9983674950117903,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003143",
+   "miou_pred": 0.9933238559680408,
+   "miou_corr": 0.9980385452844109,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003169",
+   "miou_pred": 0.49946342335896976,
+   "miou_corr": 0.517963087483048,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003188",
+   "miou_pred": 0.9980447849824126,
+   "miou_corr": 0.9648174716215556,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003194",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003195",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9409644533207897,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003201",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9982505738117897,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003349",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9999654708055661,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003367",
+   "miou_pred": 0.993232108729964,
+   "miou_corr": 0.9528672136125632,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_003373",
+   "miou_pred": 0.9832082427634828,
+   "miou_corr": 0.9234798252692464,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003499",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9996327486861267,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003503",
+   "miou_pred": 0.9870938657880934,
+   "miou_corr": 0.7744954774320635,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_003506",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9622865109794353,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003530",
+   "miou_pred": 0.9727877985537257,
+   "miou_corr": 0.9381478782037498,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003571",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003587",
+   "miou_pred": 0.9999814801096378,
+   "miou_corr": 0.8693526172078945,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003611",
+   "miou_pred": 0.7289377289377289,
+   "miou_corr": 0.6392767633369137,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003621",
+   "miou_pred": 0.9343840779988466,
+   "miou_corr": 0.8342178597019706,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_003682",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9998148833765272,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003711",
+   "miou_pred": 0.6739759088221463,
+   "miou_corr": 0.6450987594995063,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_003714",
+   "miou_pred": 0.045163464779238285,
+   "miou_corr": 0.5257836198179979,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003742",
+   "miou_pred": 0.9833065058167638,
+   "miou_corr": 0.9030403018990945,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_003786",
+   "miou_pred": 1.0,
+   "miou_corr": 0.8665383381456528,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003841",
+   "miou_pred": 0.9999683629403483,
+   "miou_corr": 0.9687267665343183,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003848",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003861",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003872",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003917",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9998502396166135,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003957",
+   "miou_pred": 0.9983496916529141,
+   "miou_corr": 0.9980312110947045,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_003991",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9962478559176673,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004033",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9562389896746692,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004052",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004112",
+   "miou_pred": 0.9784361740834294,
+   "miou_corr": 0.9774027328432735,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004121",
+   "miou_pred": 1.0,
+   "miou_corr": 0.997690492077739,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004143",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9981486719292382,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004189",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004190",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9955379980674132,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004193",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9919665385275896,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_004241",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9881050718651908,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004275",
+   "miou_pred": 0.9815440895320225,
+   "miou_corr": 0.9046904567544737,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_004281",
+   "miou_pred": 0.9977956217640113,
+   "miou_corr": 0.9204817219644533,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004380",
+   "miou_pred": 0.9496813364212319,
+   "miou_corr": 0.879738164219765,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004392",
+   "miou_pred": 0.9915416286462456,
+   "miou_corr": 0.9775133679343354,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_004405",
+   "miou_pred": 0.7639994552981517,
+   "miou_corr": 0.722744346990415,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004468",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9559945101718177,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004483",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004510",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9876212251004715,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004538",
+   "miou_pred": 0.9416553698136518,
+   "miou_corr": 0.8789154570487145,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004558",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9998109998109999,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004644",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9986992474217226,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004649",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9999405310576551,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004712",
+   "miou_pred": 0.8879594047928645,
+   "miou_corr": 0.7735753844912414,
+   "num_classes": 5
+  },
+  {
+   "id": "2007_004722",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9899687137364719,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004856",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9964894274617744,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004866",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9968343017431377,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_004902",
+   "miou_pred": 0.9981143778030537,
+   "miou_corr": 0.9907280294489735,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_004969",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005058",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005074",
+   "miou_pred": 0.7913356371460329,
+   "miou_corr": 0.7187472747259455,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_005107",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9912243206542525,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005114",
+   "miou_pred": 0.8655153480724179,
+   "miou_corr": 0.7836778900025978,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_005149",
+   "miou_pred": 1.0,
+   "miou_corr": 0.996406347230865,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005173",
+   "miou_pred": 0.971850194252203,
+   "miou_corr": 0.8810211456783187,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005281",
+   "miou_pred": 0.9625891030295031,
+   "miou_corr": 0.925772391179098,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005294",
+   "miou_pred": 1.0,
+   "miou_corr": 0.8740065069154547,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005296",
+   "miou_pred": 0.9986561222949755,
+   "miou_corr": 0.558446464462222,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005304",
+   "miou_pred": 0.9763643379589985,
+   "miou_corr": 0.9087765701173283,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005331",
+   "miou_pred": 0.9989192146441951,
+   "miou_corr": 0.9667811207159954,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_005354",
+   "miou_pred": 0.9710692985874326,
+   "miou_corr": 0.9268843284060535,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005358",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005428",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9966157077838721,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005460",
+   "miou_pred": 0.9999577029903985,
+   "miou_corr": 0.9812906227529714,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005469",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9902374010828822,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005509",
+   "miou_pred": 0.9657307264811394,
+   "miou_corr": 0.8931366352831388,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_005547",
+   "miou_pred": 0.9979175671115726,
+   "miou_corr": 0.8413639685007097,
+   "num_classes": 3
+  },
+  {
+   "id": "2007_005600",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005608",
+   "miou_pred": 0.9831318557457671,
+   "miou_corr": 0.9361807026749243,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005626",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9987580141653519,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005689",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9959030449089308,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005696",
+   "miou_pred": 1.0,
+   "miou_corr": 0.990969086488364,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005705",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005759",
+   "miou_pred": 0.9566179009684099,
+   "miou_corr": 0.8454057985990954,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005803",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9992916592881176,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005813",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9898887765419616,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005828",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9947291514455694,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005844",
+   "miou_pred": 0.5677892295657414,
+   "miou_corr": 0.6675760617066584,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005845",
+   "miou_pred": 0.9940684998766556,
+   "miou_corr": 0.9786669144152943,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_005857",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9894800120228434,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005911",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9871910132362497,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005915",
+   "miou_pred": 1.0,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_005978",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9992337531727408,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_006028",
+   "miou_pred": 0.9955269143290372,
+   "miou_corr": 0.9305761725921341,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_006035",
+   "miou_pred": 1.0,
+   "miou_corr": 0.9804213662481379,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_006046",
+   "miou_pred": 0.9997066588442358,
+   "miou_corr": 1.0,
+   "num_classes": 1
+  },
+  {
+   "id": "2007_006076",
+   "miou_pred": 0.47510282293846356,
+   "miou_corr": 0.8417427825414736,
+   "num_classes": 2
+  },
+  {
+   "id": "2007_006086",
+   "miou_pred": 0.97937163532032,
+   "miou_corr": 0.7769126664676215,
+   "num_classes": 3
+  }
+ ]
+}
