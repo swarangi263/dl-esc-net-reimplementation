@@ -1,0 +1,55 @@
+#!/bin/bash
+#PBS -N predict_masks
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=02:00:00
+#PBS -j oe
+#PBS -o logs/
+#PBS -k oed
+
+# Per-image predictions for the qualitative figure
+# (scripts/predict_masks.py), e.g.:
+#   qsub -v CHECKPOINT=$HOME/scratch/escnet_runs/<run>/best.pth,BENCHMARK=a150,SLIDING=1 jobs/predict_masks.pbs
+# Output: $OUT_DIR/<benchmark>/*.npz + scores.json (default qualitative/).
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+
+CHECKPOINT=${CHECKPOINT:?set CHECKPOINT}
+BENCHMARK=${BENCHMARK:-a150}
+NUM_IMAGES=${NUM_IMAGES:-200}
+START=${START:-0}
+OUT_DIR=${OUT_DIR:-$PROJECT_ROOT/qualitative}
+SLIDING=${SLIDING:-}
+CHUNK=${CHUNK:-16}
+
+if [ "$BENCHMARK" = coco ]; then
+    DATA_ROOT=$PROJECT_ROOT/data/coco_stuff164k
+else
+    DATA_ROOT=$PROJECT_ROOT/data/eval
+fi
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+echo "Node: $(hostname)"
+echo "Start: $(date)"
+
+python -u scripts/predict_masks.py \
+    --checkpoint "$CHECKPOINT" \
+    --benchmark "$BENCHMARK" \
+    --data-root "$DATA_ROOT" \
+    --out-dir "$OUT_DIR" \
+    --num-images "$NUM_IMAGES" \
+    --start "$START" \
+    --class-chunk-size "$CHUNK" \
+    --fp32 \
+    ${SLIDING:+--sliding-window}
+
+echo "Finished: $(date)"
