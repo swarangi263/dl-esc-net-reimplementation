@@ -76,9 +76,10 @@ evaluate.
 
 ## Results
 
-Our best model (run 4, ViT-L/14@336px, sliding window) reaches 34.2
-mIoU on A-150, 17.5 on PC-459, 58.8 on PC-59, 96.7 on PAS-20 and 79.9
-on PAS-20b, against 41.8 / 27.0 / 65.6 / 98.3 / 86.3 in the paper.
+Our best model (run 6, ViT-L/14@336px with CAT-Seg skip upsampling,
+`configs/run6_catseg_skips.yaml`, sliding window) reaches 35.0 mIoU on
+A-150, 18.0 on PC-459, 59.3 on PC-59, 96.7 on PAS-20 and 79.7 on
+PAS-20b, against 41.8 / 27.0 / 65.6 / 98.3 / 86.3 in the paper.
 CAT-Seg's released ViT-L weights, evaluated on our data, reach 37.8 /
 23.8 / 61.9 / 97.0 / 82.5. Runs, ablations and analysis are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
