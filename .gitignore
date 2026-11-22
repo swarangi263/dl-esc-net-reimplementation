@@ -143,4 +143,4 @@ temp/
 
 # Re-ignore bytecode caches that the !<dir>/** rules above re-include
 **/__pycache__/
-*.py[cod]
+*.py[cod]~$*

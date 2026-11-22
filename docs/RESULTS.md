@@ -37,7 +37,7 @@ at 80k, flat at 47.6–47.9 from 50k) vs 47.93; single pass vs run 4:
 A-150 +0.09, PC-459 +0.06, PC-59 +0.09, PAS-20 −0.15, PAS-20b −0.82.
 All but PAS-20b are within noise. As at B/16 (O: +0.27 A-150), raw F_v
 makes no difference, so run 5 was not evaluated with the sliding
-window; run 4's sliding-window numbers stand as the main result. Training: one 43 h job,
+window. Training: one 43 h job,
 1.87 s/it, 14.4 GB. Logs:
 `logs/run5-vitL14-336px-softmaxClass-clip-vlf384-rawfv-batch4/`.
 
@@ -49,9 +49,14 @@ It is our best run: COCO val 48.78 (best at 75k, 48.75 at 80k) vs
 PC-59 +0.61, PAS-20 +0.20, PAS-20b +0.82. Sliding window vs run 4
 (the previous main result): A-150 +0.81, PC-459 +0.47, PC-59 +0.47,
 PAS-20 0.00, PAS-20b −0.25. Since run 5 matched run 4, the gain comes
-from the skip upsampling. Remaining gap to ESC-Net (sliding window):
-6.8 (A-150), 9.1 (PC-459), 6.3 (PC-59). Training: one ~42 h job,
-1.87 s/it. Logs:
+from the skip upsampling. The gain is spread over many classes
+(better / worse than run 5 by > 0.5: A-150 76 / 29, PC-459 114 / 73,
+PC-59 36 / 6), but PC-459 still has the same 178 classes at 0, so the
+skips sharpen masks of classes the model already finds rather than
+adding new ones. Remaining gap to ESC-Net (sliding window): 6.8
+(A-150), 9.1 (PC-459), 6.3 (PC-59); to the CAT-Seg ViT-L
+re-evaluation: 2.8, 5.8, 2.6. Training: one ~43 h job, 1.88 s/it,
+14.5 GB. Run by Ananya. Logs:
 `logs/run6-vitL14-336px-softmaxClass-clip-vlf384-rawfv-catsegskips-batch4/`.
 
 The pilot (logs/pilot-vitL14-prenorm-qv-20k/) tests pre-norm VLF + Q/V
@@ -123,7 +128,8 @@ val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val 
 P has the best COCO val and A-150 of the B/16 ablations (+0.86 /
 +0.62 over O, +1.06 / +0.89 over I); PC-459 is unchanged (−0.11 vs
 O). The A-150 gain is just above the ±0.5 noise level of these runs
-(one seed), so it is tested at L/14 in run 6 (run 5 + P).
+(one seed), so it is tested at L/14 in run 6 (run 5 + P), where it
+holds: +0.83 A-150, +0.44 PC-459 over run 5.
 
 ### SAM bypass (eval only)
 
