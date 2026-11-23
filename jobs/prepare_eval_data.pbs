@@ -7,8 +7,8 @@
 #PBS -o logs/
 #PBS -k oed
 
-# Converts the downloaded zero-shot benchmarks in data/eval (README
-# Section 8). DATASET is a150, a847, pc, voc or all (default), e.g.:
+# Converts the downloaded zero-shot benchmarks in data/eval (docs/SETUP.md
+# Section 5). DATASET is a150, a847, pc, voc or all (default), e.g.:
 #   qsub -v DATASET=voc jobs/prepare_eval_data.pbs
 
 set -euo pipefail

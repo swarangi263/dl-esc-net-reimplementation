@@ -1,10 +1,5 @@
 """
-Mask prediction decoder for ESC-Net.
-
-Paper:
-    Section 3.6 - Mask Prediction Decoder
-
-"We use the simple upsampling layers of a U-Net architecture,
+Mask prediction decoder (paper Sec. 3.6): "We use the simple upsampling layers of a U-Net architecture,
 composed of bilinear interpolation and 3x3 convolution layers ...
 and employ CLIP image encoder features as skip connections."
 
@@ -28,13 +23,10 @@ Layout (default), every class decoded independently (batched):
 
 Each 3x3 conv is followed by GroupNorm and ReLU.
 
-Implementation choices not fixed by the paper (see 04_README_MASK.md):
-number of upsampling stages (2), channel widths, which CLIP layers are
-used as skips (1/3 and 2/3 of the depth: layers 4 and 8 of ViT-B/16,
-8 and 16 of ViT-L/14), 1x1 conv projection of the skips, GroupNorm.
-Classes are decoded in chunks (class_chunk_size), optionally with
-gradient checkpointing, to bound memory for large Nc; the output is
-unchanged (models/chunking.py).
+[not in paper] (see docs/04_README_MASK.md): 2 stages, the widths, skips
+from 1/3 and 2/3 of the CLIP depth, how skips are upsampled
+(skip_upsample), GroupNorm. Classes are decoded in chunks (memory only,
+models/chunking.py).
 """
 
 from typing import Optional, Sequence
@@ -44,7 +36,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from models.chunking import run_class_chunks
-
 
 DEFAULT_DECODER_DIMS = (128, 64, 32)
 DEFAULT_SKIP_DIMS = (32, 16)
@@ -67,63 +58,33 @@ def default_skip_layers(num_layers: int):
         ViT-L/14 (24 layers): (16, 8)
     """
 
-    return (
-        (2 * num_layers) // 3,
-        num_layers // 3,
-    )
+    return ((2 * num_layers) // 3, num_layers // 3)
 
 
 def conv3x3_block(in_channels: int, out_channels: int) -> nn.Sequential:
 
     return nn.Sequential(
-        nn.Conv2d(
-            in_channels,
-            out_channels,
-            kernel_size=3,
-            padding=1,
-        ),
-        nn.GroupNorm(
-            max(1, out_channels // CHANNELS_PER_GROUP),
-            out_channels,
-        ),
+        nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1),
+        nn.GroupNorm(max(1, out_channels // CHANNELS_PER_GROUP), out_channels),
         nn.ReLU(inplace=True),
     )
 
 
 class MaskDecoder(nn.Module):
     """
-    U-Net style upsampling decoder.
-
-    Parameters
-    ----------
-    in_dim : int
-        W, channel width of C'_v&l (the VLF width).
-
-    skip_in_dims : sequence[int]
-        Channel width of each CLIP skip map, ordered coarse stage first
-        (= deepest layer first). One per upsampling stage.
-
-    decoder_dims : sequence[int]
-        (stem, stage 1, ..., stage S) output widths.
-        len(decoder_dims) == len(skip_in_dims) + 1.
-
-    skip_dims : sequence[int]
-        Width each skip is projected to before concatenation.
-
-    skip_upsample : str
-        "bilinear": each skip is 1x1-projected at the CLIP grid and
-        bilinearly resized to its stage (all runs up to O).
-        "catseg": CAT-Seg's skip path. Skip i is upsampled by a learned
-        ConvTranspose2d (x2, x4, ...) to its stage resolution, then
-        projected by a 3x3 conv + ReLU. The decoder trunk (bilinear x2
-        + 3x3 conv, paper Sec. 3.6) is the same in both modes.
-
-    class_chunk_size : int, optional
-        Classes per call (memory only, same output). None = all.
-
-    checkpoint_chunks : bool
-        Recompute each class chunk in the backward pass instead of
-        storing its activations. Only active in training mode.
+    in_dim             W, width of C'_v&l.
+    skip_in_dims       width of each CLIP skip, deepest (coarse stage)
+                       first; one per stage.
+    decoder_dims       (stem, stage 1, ..., stage S) widths.
+    skip_dims          width each skip is projected to.
+    skip_upsample      "bilinear": 1x1 conv at the CLIP grid, then
+                       bilinear resize (runs 4, 5). "catseg": CAT-Seg's
+                       learned ConvTranspose2d (x2, x4) then 3x3 conv +
+                       ReLU (ablation P, runs 6, 7). The trunk is the
+                       same in both.
+    class_chunk_size   classes per call, memory only (None = all).
+    checkpoint_chunks  recompute each chunk in the backward pass
+                       (training only).
     """
 
     def __init__(
@@ -155,19 +116,19 @@ class MaskDecoder(nn.Module):
             )
 
         if len(skip_dims) != len(skip_in_dims):
-            raise ValueError(
-                "skip_dims needs one entry per skip stage."
-            )
+            raise ValueError("skip_dims needs one entry per skip stage.")
 
         self.num_stages = len(skip_in_dims)
 
         self.stem = conv3x3_block(in_dim, decoder_dims[0])
 
         if skip_upsample == "bilinear":
-            self.skip_projs = nn.ModuleList([
-                nn.Conv2d(skip_in, skip_out, kernel_size=1)
-                for skip_in, skip_out in zip(skip_in_dims, skip_dims)
-            ])
+            self.skip_projs = nn.ModuleList(
+                [
+                    nn.Conv2d(skip_in, skip_out, kernel_size=1)
+                    for skip_in, skip_out in zip(skip_in_dims, skip_dims)
+                ]
+            )
         else:
             if self.num_stages > len(CATSEG_SKIP_UPSAMPLE_DIMS):
                 raise ValueError(
@@ -176,33 +137,34 @@ class MaskDecoder(nn.Module):
                 )
 
             # Stage i runs at 2^(i+1) x the CLIP grid.
-            self.skip_projs = nn.ModuleList([
-                nn.Sequential(
-                    nn.ConvTranspose2d(
-                        skip_in, up_dim,
-                        kernel_size=2 ** (i + 1), stride=2 ** (i + 1),
-                    ),
-                    nn.Conv2d(up_dim, skip_out, kernel_size=3, padding=1),
-                    nn.ReLU(inplace=True),
-                )
-                for i, (skip_in, skip_out, up_dim) in enumerate(
-                    zip(skip_in_dims, skip_dims, CATSEG_SKIP_UPSAMPLE_DIMS)
-                )
-            ])
-
-        self.stages = nn.ModuleList([
-            conv3x3_block(
-                decoder_dims[i] + skip_dims[i],
-                decoder_dims[i + 1],
+            self.skip_projs = nn.ModuleList(
+                [
+                    nn.Sequential(
+                        nn.ConvTranspose2d(
+                            skip_in,
+                            up_dim,
+                            kernel_size=2 ** (i + 1),
+                            stride=2 ** (i + 1),
+                        ),
+                        nn.Conv2d(up_dim, skip_out, kernel_size=3, padding=1),
+                        nn.ReLU(inplace=True),
+                    )
+                    for i, (skip_in, skip_out, up_dim) in enumerate(
+                        zip(skip_in_dims, skip_dims, CATSEG_SKIP_UPSAMPLE_DIMS)
+                    )
+                ]
             )
-            for i in range(self.num_stages)
-        ])
 
-        self.head = nn.Conv2d(
-            decoder_dims[-1],
-            1,
-            kernel_size=1,
+        self.stages = nn.ModuleList(
+            [
+                conv3x3_block(
+                    decoder_dims[i] + skip_dims[i], decoder_dims[i + 1]
+                )
+                for i in range(self.num_stages)
+            ]
         )
+
+        self.head = nn.Conv2d(decoder_dims[-1], 1, kernel_size=1)
 
     def forward(
         self,
@@ -231,8 +193,7 @@ class MaskDecoder(nn.Module):
 
         # Project once per image, then share across all class chunks.
         projected = [
-            skip_proj(skip)
-            for skip, skip_proj in zip(skips, self.skip_projs)
+            skip_proj(skip) for skip, skip_proj in zip(skips, self.skip_projs)
         ]
 
         # Classes are decoded independently (GroupNorm is per sample),
@@ -265,39 +226,36 @@ class MaskDecoder(nn.Module):
 
         x = self.stem(
             correlation_embedding.reshape(
-                batch_size * num_classes, channels, height, width,
+                batch_size * num_classes, channels, height, width
             )
         )
 
         for skip, stage in zip(projected_skips, self.stages):
 
             x = F.interpolate(
-                x,
-                scale_factor=2,
-                mode="bilinear",
-                align_corners=False,
+                x, scale_factor=2, mode="bilinear", align_corners=False
             )
 
             # "catseg" skips are already at the stage resolution.
-            s = skip if skip.shape[-2:] == x.shape[-2:] else F.interpolate(
-                skip,
-                size=x.shape[-2:],
-                mode="bilinear",
-                align_corners=False,
+            s = (
+                skip
+                if skip.shape[-2:] == x.shape[-2:]
+                else F.interpolate(
+                    skip,
+                    size=x.shape[-2:],
+                    mode="bilinear",
+                    align_corners=False,
+                )
             )
 
-            s = s.unsqueeze(1).expand(
-                -1, num_classes, -1, -1, -1,
-            ).reshape(
-                batch_size * num_classes, -1, *x.shape[-2:],
+            s = (
+                s.unsqueeze(1)
+                .expand(-1, num_classes, -1, -1, -1)
+                .reshape(batch_size * num_classes, -1, *x.shape[-2:])
             )
 
             x = stage(torch.cat([x, s], dim=1))
 
         logits = self.head(x)
 
-        return logits.view(
-            batch_size,
-            num_classes,
-            *logits.shape[-2:],
-        )
+        return logits.view(batch_size, num_classes, *logits.shape[-2:])

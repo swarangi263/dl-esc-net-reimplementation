@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N escnet_smoke
+#PBS -q normal
+#PBS -l select=1:ncpus=8:mem=64gb:ngpus=1
+#PBS -l walltime=00:30:00
+#PBS -j oe
+#PBS -o logs/
+#PBS -k oed
+
+# scripts/smoke_test.py: module unit checks plus the full model (forward,
+# backward, predict) on COCO-Stuff val images. Run after code changes,
+# before a long training job. MODEL / CONFIG override the backbone and
+# config, e.g.:
+#   qsub jobs/smoke_test.pbs
+#   qsub -v MODEL=ViT-L/14@336px jobs/smoke_test.pbs
+
+set -euo pipefail
+
+PROJECT_ROOT=$HOME/scratch/dl-esc-net-reimplementation
+
+MODEL=${MODEL:-ViT-B/16}
+CONFIG=${CONFIG:-configs/escnet.yaml}
+
+cd "$PROJECT_ROOT"
+
+module purge
+module load miniforge3
+conda activate $HOME/scratch/conda_envs/escnet
+
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+
+python -u scripts/smoke_test.py \
+    --full \
+    --config "$CONFIG" \
+    --model "$MODEL" \
+    --sam-checkpoint "$PROJECT_ROOT/checkpoints/sam_vit_b_01ec64.pth" \
+    --data-root "$PROJECT_ROOT/data/coco_stuff164k"

@@ -19,18 +19,12 @@ F'_v ────────────────────────┘
 
 ---
 
-## 1. What was added and why
+## 1. Design
 
-### Files
-
-| File | What | Why |
-|---|---|---|
-| `models/vlf.py` | `VisionLanguageFusion`, plus `VisionAttentionBlock`, `WindowAttention`, `LinearCrossAttention`, `LanguageAttentionBlock` and the window helpers | Section 3.5 / Figure 4 |
-| `models/escnet.py` | `ESCNet.esc_block` (the full block: PPG → prompt encoder → SAM → VLF) and the `correlation_heads` between blocks | Connects the 4 ESC blocks (Figure 2, "× N") |
-| `scripts/test_vlf.py` | Synthetic unit test | Checks the window helpers, masks, padding, the linear-attention formula, class-order equivariance, any Nc and gradients |
-| `scripts/test_escnet_pipeline.py --stage vlf` | Real-data test | COCO-Stuff → CLIP → PPG → SAM block → VLF, for all 4 ESC blocks (no decoder) |
-| `jobs/test_vlf.pbs` | PBS job | Runs both tests above |
-| `configs/escnet.yaml` (changed) | `vlf:` section | See Section 2 |
+| File | What |
+|---|---|
+| `models/vlf.py` | `VisionLanguageFusion`, plus `VisionAttentionBlock`, `WindowAttention`, `LinearCrossAttention`, `LanguageAttentionBlock` and the window helpers (Section 3.5 / Figure 4) |
+| `models/escnet.py` | `ESCNet.esc_block` (PPG → prompt encoder → SAM → VLF) and the `correlation_heads` that connect the 4 ESC blocks (Figure 2, "× N") |
 
 ### What follows the paper
 
@@ -45,7 +39,7 @@ F'_v ────────────────────────┘
   **linear** (Katharopoulos et al. 2020, φ(x) = elu(x) + 1), and
   there's **no positional embedding**. So the result doesn't depend on
   class order and works for any number of classes.
-  `test_vlf.py` checks both properties.
+  `scripts/smoke_test.py` checks the first.
 - **Block layout follows Figure 4:** Norm → MHA → Norm → FFN, i.e.
   pre-norm with residual connections (as in Swin).
 
@@ -54,8 +48,7 @@ F'_v ────────────────────────┘
 1. **Window size 7** (the Swin default).
    - A 21×21 grid (ViT-B/16) is exactly 3×3 windows.
    - A 24×24 grid (ViT-L/14) is zero-padded to 28×28, and the padded
-     key positions are masked out. `test_vlf.py` checks that padded
-     content can't leak into real tokens.
+     key positions are masked out.
 2. **Shifted windows in every second block.** ESC blocks 2 and 4 use
    Swin's shifted windows (shift 3, with the standard SW-MSA mask). The
    4 ESC blocks therefore form two W-MSA/SW-MSA pairs, as in Swin, and
@@ -111,7 +104,8 @@ W = C = 768.
 `vlf.dim` sets the VLF width W separately from C. W = 384 gives
 17.2 M for the 4 VLF blocks and about 454 M in total, close to the
 paper's 451.3 M. The paper doesn't give W; the value comes from
-Table 4's parameter count. All runs up to ablation J used W = C.
+Table 4's parameter count; runs 4–7 use 384. Shrinking it further to
+CAT-Seg's 128 with guidance projections (ablation F) did not help.
 
 ---
 
@@ -122,8 +116,8 @@ implementation choice.
 
 | Key | Value | Source | Why | Suggested |
 |---|---|---|---|---|
-| Corr. embedding | 1×1 conv, 1 → W | paper, Sec. 3.5 | "embedded using a 1×1 convolution" | — |
-| `vlf.dim` (width W) | **384** | not in paper, implied by Table 4 | Paper total 451.3 M; W = 384 gives ≈ 454 M at ViT-L/14. `null` = CLIP width (512 / 768), as in all runs up to J. | 384 |
+| Corr. embedding | 1×1 conv, 1 → W | paper, Sec. 3.5 | "embedded using a 1×1 convolution" (CAT-Seg's 7×7, ablation N, did not help) | — |
+| `vlf.dim` (width W) | **384** | not in paper, implied by Table 4 | Paper total 451.3 M; W = 384 gives ≈ 454 M at ViT-L/14. `null` = CLIP width (512 / 768). | 384 |
 | Vision attention type | Swin window attention | paper, Sec. 3.5 | "we structure the transformer block using the Swin Transformer" | — |
 | Language attention type | Linear attention, no positional embedding | paper, Sec. 3.5 | Order-agnostic, any Nc | — |
 | Block layout | Norm → MHA → Norm → FFN (pre-norm) | paper, Figure 4 | — | — |
@@ -139,71 +133,12 @@ implementation choice.
 
 ---
 
-## 3. How to run up to VLF (no mask decoder) and verify it
+## 3. Testing
 
-Prerequisites are the same as `02_README_SAM.md` §3.1. Also, the SAM
-block test (`jobs/test_sam_block.pbs`) should pass first.
-
-### 3.1 Run
-
-You can run the whole stage with one job:
-
-```bash
-qsub jobs/test_vlf.pbs
-```
-
-The log goes to `logs/`, named by job ID (see `qstat -u $USER`).
-Or run the two steps interactively.
-
-Step 1, the synthetic unit test. It needs no dataset, CLIP or SAM, and
-runs on GPU or CPU:
-
-```bash
-python scripts/test_vlf.py
-```
-
-Step 2, real data through all 4 ESC blocks (PPG → SAM → VLF), stopping
-before the decoder:
-
-```bash
-python scripts/test_escnet_pipeline.py --data-root data/coco_stuff164k --stage vlf --model "ViT-B/16" --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth --batch-size 2
-```
-
-### 3.2 What "working" looks like
-
-**Step 1** must end with `VLF UNIT TEST: PASS`. Key lines:
-
-```
-  [ok] reverse(partition(x)) == x
-  [ok] bottom-right window (wrap-around) has masked pairs
-  [ok] padded window: only the 9 real keys are attendable (got 9)
-  [ok] padded keys are masked: real tokens ignore padded content
-  [ok] matches phi(q)^T sum phi(k) v^T / phi(q)^T sum phi(k)
-  [ok] ViT-B/16: C'_v&l (1, 7, 512, 21, 21)
-  [ok] ViT-L/14 (padded windows): C'_v&l (1, 3, 768, 24, 24)
-  [ok] permuting classes permutes the output (order-agnostic)
-  [ok] works with Nc = 1 / 7 / 171
-  [ok] class_chunk_size = 3: same C'_v&l (full F_l in every chunk)
-  [ok] checkpoint_chunks: same gradients as without checkpointing
-  [ok] gradient reaches ... (7 lines)
-```
-
-**Step 2** must end with `ESC-NET PIPELINE (VLF): PASS`. For each of
-the 4 ESC blocks, check:
-
-- **VLF output:** `C'_v&l (VLF) (2, 171, 512, 21, 21)`.
-- **Blocks 1–3:** `next C_v&l (2, 171, 21, 21)` and
-  `next C_v&l == C_v&l (init): yes`. This confirms the zero-initialised
-  heads. Before training, every block's PPG gets the same map as block
-  1.
-- **SAM-block lines,** as in `02_README_SAM.md` §3.3.
-- **Peak GPU memory.** The VLF holds B·Nc copies of a `[H, W, W+C]`
-  tensor per block. If you run out of memory, use `--batch-size 1`.
-
-### 3.3 What this does *not* verify
-
-- **That VLF improves the correlation.** That only shows after
-  training, e.g. by repeating Figure 6's per-block activation maps
-  with a trained model.
-- **The mask decoder and the full forward/backward pass.** See
-  `04_README_MASK.md`.
+`scripts/smoke_test.py` ([`JOBS.md`](JOBS.md) Section 1) checks the
+VLF on synthetic inputs at 21×21 and 24×24 (padded windows): output
+shapes, that permuting classes permutes the output, that per-class
+F′_v equal to the shared one gives the same output, and that class
+chunking and gradient checkpointing give the same outputs and
+gradients. Whether the VLF improves the correlation only shows after
+training (e.g. Figure 6's per-block activation maps).

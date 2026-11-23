@@ -84,12 +84,6 @@ def parse_args():
     parser.add_argument("--num-objects", type=int, default=5)
     parser.add_argument("--alpha", type=float, default=0.5)
     parser.add_argument("--temperature", type=float, default=0.01)
-    parser.add_argument(
-        "--softmax-dim",
-        type=str,
-        default="class",
-        choices=["class", "spatial"],
-    )
     parser.add_argument("--kmeans-iters", type=int, default=10)
 
     return parser.parse_args()
@@ -190,16 +184,14 @@ def main():
         num_objects=args.num_objects,
         alpha=args.alpha,
         temperature=args.temperature,
-        softmax_dim=args.softmax_dim,
         kmeans_iters=args.kmeans_iters,
         image_size=args.image_size,
     )
 
     with torch.no_grad():
 
-        F_v = encoder.encode_image_spatial(
-            image.unsqueeze(0).to(device),
-            normalize=True,
+        F_v, _ = encoder.encode_image_multilevel(
+            image.unsqueeze(0).to(device)
         )
 
         F_l = encoder.encode_text(
@@ -262,7 +254,7 @@ def main():
             f"(b) prob\nmax={prob.max():.2f}",
             cmap="magma",
             vmin=0.0,
-            vmax=1.0 if args.softmax_dim == "class" else None,
+            vmax=1.0,
         )
 
         # (c)

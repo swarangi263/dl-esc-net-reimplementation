@@ -33,8 +33,8 @@ Sliding window (CAT-Seg's protocol, used by both papers) adds about
 remaining gap to ESC-Net is 7.6 (A-150), 9.5 (PC-459) and 6.8 (PC-59).
 
 Run 5 is run 4 with raw (not L2-normalised) F_v into the first SAM
-block and VLF (ablation O; `clip.normalize_vision_input` false, the
-current `configs/escnet.yaml`). It matches run 4: COCO val 47.91 (best
+block and VLF (ablation O; `clip.normalize_vision_input` false, kept
+in all later runs). It matches run 4: COCO val 47.91 (best
 at 80k, flat at 47.6–47.9 from 50k) vs 47.93; single pass vs run 4:
 A-150 +0.09, PC-459 +0.06, PC-59 +0.09, PAS-20 −0.15, PAS-20b −0.82.
 All but PAS-20b are within noise. As at B/16 (O: +0.27 A-150), raw F_v
@@ -45,7 +45,8 @@ window. Training: one 43 h job,
 
 Run 6 is run 5 with CAT-Seg's skip upsampling in the decoder (ablation
 P; `decoder.skip_upsample` "catseg": learned ConvTranspose2d x2 / x4
-instead of 1x1 conv + bilinear resize; `configs/run6_catseg_skips.yaml`).
+instead of 1x1 conv + bilinear resize; `configs/escnet.yaml` with
+`data.augment: false` and `sam_block.per_class_vlf: false`).
 It was our best run before run 7: COCO val 48.78 (best at 75k, 48.75 at 80k) vs
 47.91 for run 5. Single pass vs run 5: A-150 +0.83, PC-459 +0.44,
 PC-59 +0.61, PAS-20 +0.20, PAS-20b +0.82. Sliding window vs run 4
@@ -64,7 +65,7 @@ re-evaluation: 2.8, 5.8, 2.6. Training: one ~43 h job, 1.88 s/it,
 Run 7 is run 6 with CAT-Seg's training augmentation (`data.augment`:
 shortest edge to 384, random 384 crop, colour jitter, flip, image then
 resized to 336) and per-class SAM features in the VLF (ablation L,
-`sam_block.per_class_vlf`; `configs/run7_final.yaml`). COCO val 47.74
+`sam_block.per_class_vlf`; `configs/escnet.yaml`). COCO val 47.74
 (best at 75k, 47.71 at 80k) vs 48.78 for run 6, so COCO val is lower
 even though the zero-shot scores are higher. Single pass vs run 6: A-150 +0.61, PC-459 +0.36, PC-59 +1.46,
 PAS-20 −0.61, PAS-20b +0.01 (better / worse than run 6 by > 0.5:
@@ -93,8 +94,8 @@ comes from the dense last layer and/or `vlf.dim` 384.
 
 ## CAT-Seg baseline (re-evaluation)
 
-CAT-Seg's released ViT-B (`model_base.pth`, `configs/vitb_384.yaml`)
-and ViT-L (`model_large.pth`, `configs/vitl_336.yaml`) weights,
+CAT-Seg's released ViT-B (`model_base.pth`, CAT-Seg's `configs/vitb_384.yaml`)
+and ViT-L (`model_large.pth`, CAT-Seg's `configs/vitl_336.yaml`) weights,
 evaluated with CAT-Seg's own code (detectron2, sliding window, 4 GPUs)
 on our benchmark data (`data/eval`). Logs: `logs/catseg-baseline/`.
 Run by Ananya.
@@ -128,6 +129,8 @@ ViT-B/16, 20k iterations, class softmax, clipping, post-norm VLF
 (A–H; I–P and F use a pre-norm VLF).
 Zero-shot mIoU (%), single pass, iteration 20k (`best.pth` = `last.pth` except E, whose best COCO
 val was at 15k; H is evaluated on its 15k `best.pth`). COCO val: COCO-Stuff val mIoU, 500 images.
+
+Each ablation is `configs/escnet.yaml` at ViT-B/16, 20k iterations, with the change in its row; the per-ablation configs are in git history before the `cleanup` branch.
 
 | Run | Change | COCO val | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
 |---|---|---|---|---|---|---|---|
@@ -182,7 +185,7 @@ trained model uses SAM and its prompts, not that pretrained SAM beats a
 model trained without it. Logs: `eval_a150_bypass_no_sam.OU`,
 `eval_a150_bypass_no_prompts.OU` in the run 7 log folder.
 
-### SAM input scale (`scripts/check_sam_scale.py`)
+### SAM input scale (one-off check, script not kept)
 
 20 A-150 images, ESC block 1. Up to N, F_v was L2-normalised before
 the first SAM block (~0.04 per channel vs ~0.43 raw), so the image

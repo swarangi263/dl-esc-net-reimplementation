@@ -1,36 +1,24 @@
 # ESC-Net: Pseudo Prompt Generator (PPG) + SAM Prompt Encoder
 
-This branch adds **Step 4** of ESC-Net, the Pseudo Prompt Generator
-(paper Section 3.3, Figure 3), and **Step 5**, SAM's prompt encoder,
-which turns the pseudo prompts into SAM prompt embeddings.
+The Pseudo Prompt Generator (paper Section 3.3, Figure 3) turns each
+class's correlation map into pseudo points and masks; SAM's prompt
+encoder turns those into prompt embeddings for the SAM block
+([`02_README_SAM.md`](02_README_SAM.md)).
 
 ```
 image ──► CLIP F_v ─┐
                     ├─► C_v&l ──► PPG ──► points + masks ──► SAM prompt encoder ──► P_sparse, P_dense
-names ──► CLIP F_l ─┘   (done)    (new)                       (new)
+names ──► CLIP F_l ─┘
 ```
 
-## 1. What was added and why
+## 1. Code
 
-### New files
-
-| File | What it is | Why |
-|---|---|---|
-| `models/ppg.py` | `PseudoPromptGenerator`, `batched_kmeans` | Implements Figure 3 (a)→(e): it turns each class's correlation map into up to N_o = 5 pseudo points and masks. |
-| `models/sam_prompt.py` | `SAMPromptEncoderBridge`, `load_sam_prompt_encoder_weights` | Embeds PPG output with SAM's **pretrained** prompt encoder, sized for the CLIP feature grid (21×21 or 24×24) instead of SAM's 64×64. |
-| `scripts/test_ppg.py` | Synthetic unit test | Checks PPG and bridge logic on a hand-built correlation map whose correct answer is known. It needs no dataset or CLIP. |
-| `scripts/test_ppg_pipeline.py` | Real-data integration test | Runs COCO-Stuff val → CLIP → correlation → PPG → prompt encoder. It asserts shapes and finite values, and prints quality diagnostics. |
-| `scripts/visualize_ppg.py` | Figure 3 style plot | Shows panels (a)–(e), the pseudo points and the GT for a few classes. This is the main tool for tuning α and the temperature. |
-| `jobs/test_ppg.pbs`, `jobs/test_ppg_pipeline.pbs`, `jobs/visualize_ppg.pbs` | PBS jobs | Same template as the existing jobs. |
-| `01_README_PPG.md` | This file | |
-
-### Changed files
-
-| File | Change |
+| File | What it is |
 |---|---|
-| `models/__init__.py` | Exports `PseudoPromptGenerator` and `SAMPromptEncoderBridge`. `segment_anything` is imported lazily inside the bridge, so CLIP-only scripts still run without it. |
-| `configs/escnet.yaml` | New `ppg:` keys and a new `sam:` section (see Section 2). |
-| `requirements.txt` | Adds `segment-anything` (official GitHub install). |
+| `models/ppg.py` | `PseudoPromptGenerator`, `batched_kmeans`: Figure 3 (a)→(e), up to N_o = 5 points and masks per class. |
+| `models/sam_prompt.py` | `SAMPromptEncoderBridge`: SAM's **pretrained** prompt encoder, sized for the CLIP feature grid (21×21 or 24×24) instead of SAM's 64×64. `segment_anything` is imported lazily, so CLIP-only scripts run without it. |
+| `scripts/visualize_ppg.py`, `jobs/visualize_ppg.pbs` | Figure 3 style plot: panels (a)–(e), pseudo points and GT for a few classes. |
+| `scripts/smoke_test.py` | Checks PPG on a hand-built correlation map with a known answer (absent class, flat image, small class, two separate blobs) and the prompt-encoder shapes. |
 
 ### How PPG works (`models/ppg.py`)
 
@@ -60,32 +48,19 @@ dense_pe       [1, 256, 21, 21]
 
 For ViT-L/14 @ 336, replace 21 with 24.
 
-### Known open points for the next step (SAM block)
+---
 
-- **Channel mismatch.** SAM works in 256 dimensions and CLIP `F_v` has
-  512 (B/16) or 768 (L/14) channels, so the SAM block needs a
-  projection in and out.
-- **Only 2 pretrained blocks.** SAM's mask decoder has only **2**
-  pretrained two-way transformer blocks, but the paper says it uses 4.
-  You'll need to decide how to fill the slots (e.g. reuse the 2 blocks
-  twice).
-- **Input for ESC-Blocks 2–4.** VLF outputs `[B, Nc, C, H, W]`, so a
-  small C → 1 head is needed to give the next PPG a `[B, Nc, H, W]`
-  map.
+## 2. Settings
 
-  ---
-
-## 2. Hyperparameters added
-
-All of these are in `configs/escnet.yaml` and are also exposed as
-command-line flags on the new scripts.
+All of these are in `configs/escnet.yaml`. The softmax in Fig. 3 (b)
+runs over the classes at each pixel (a softmax over pixels per class
+was ablation J and run 2; no gain, removed).
 
 ### `ppg:`
 
 | Key | Default | What it controls | Why this default | Suggested range / when to change |
 |---|---|---|---|---|
 | `num_objects` (N_o) | **5** | Max pseudo points and masks per class | Given in the paper (Sec. 4.3) | Keep at 5 to match the paper. 1–3 for a cheaper ablation. |
-| `softmax_dim` | **`"class"`** | Whether the softmax in Fig. 3 (b) runs over classes per pixel or over pixels per class | Makes α an absolute probability and keeps classes disjoint at α ≥ 0.5 | `"spatial"` only as an ablation. Each class map is then divided by its maximum, so α is relative to the peak (0.5 = half the peak); use a milder temperature, e.g. 0.05. |
 | `temperature` | **0.01** | Correlation is divided by it before the softmax | Equal to CLIP's logit scale of 100. Without it the 171-way softmax is almost flat. | 0.01–0.05. **Lower** makes the map sharper (fewer, more confident cells). **Higher** makes it smoother. |
 | `alpha` (α) | **0.5** | Threshold for the binary candidate mask, Fig. 3 (c) | The smallest value that guarantees no pixel belongs to two classes | 0.3–0.6. Lower it if too few classes get prompts (low class recall). Raise it if precision or hit rate is low. |
 | `kmeans_iters` | **10** | Lloyd iterations of the batched k-means | Converges on a 21×21 grid in a few iterations, and the cost is negligible | 5–20. The result rarely changes beyond 10. |

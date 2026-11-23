@@ -42,8 +42,9 @@ def parse_args():
     parser.add_argument("--output-dir", type=str, required=True)
 
     # Overrides of configs/escnet.yaml, e.g. for short test runs.
-    parser.add_argument("--model", type=str, default=None,
-                        help="CLIP backbone, e.g. ViT-B/16.")
+    parser.add_argument(
+        "--model", type=str, default=None, help="CLIP backbone, e.g. ViT-B/16."
+    )
     parser.add_argument("--sam-checkpoint", type=str, default=None)
     parser.add_argument("--iterations", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
@@ -70,11 +71,11 @@ def bce_loss(logits, masks):
     valid = masks != IGNORE_INDEX
 
     target = torch.zeros_like(logits).scatter_(
-        1, masks.masked_fill(~valid, 0).unsqueeze(1), 1.0,
+        1, masks.masked_fill(~valid, 0).unsqueeze(1), 1.0
     )
 
     per_pixel = F.binary_cross_entropy_with_logits(
-        logits, target, reduction="none",
+        logits, target, reduction="none"
     ).mean(dim=1)
 
     return (per_pixel * valid).sum() / valid.sum().clamp(min=1)
@@ -115,9 +116,7 @@ def main():
 
     device = torch.device("cuda")
 
-    # -----------------------------------------------------------------
     # Model, optimizer, schedule
-    # -----------------------------------------------------------------
 
     model = ESCNet.from_config(config, device="cuda")
 
@@ -152,9 +151,7 @@ def main():
 
         print(f"Resumed from {last_path} at iteration {start}")
 
-    # -----------------------------------------------------------------
     # Data
-    # -----------------------------------------------------------------
 
     root = args.data_root
     image_size = config["data"]["image_size"]
@@ -164,6 +161,8 @@ def main():
             image_dir=f"{root}/images/train2017",
             mask_dir=f"{root}/annotations/train2017",
             image_size=image_size,
+            augment=config["data"].get("augment", False),
+            crop_size=config["data"].get("crop_size", 384),
         ),
         batch_size=train_cfg["batch_size"],
         num_workers=train_cfg["num_workers"],
@@ -183,9 +182,7 @@ def main():
 
     batches = endless(train_loader)
 
-    # -----------------------------------------------------------------
     # Training loop
-    # -----------------------------------------------------------------
 
     print(
         f"Training {config['clip']['backbone']} for {iterations} "
@@ -215,7 +212,7 @@ def main():
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(
-            model.parameters(), config["optimizer"]["grad_clip_norm"],
+            model.parameters(), config["optimizer"]["grad_clip_norm"]
         )
         optimizer.step()
         scheduler.step()
@@ -241,7 +238,7 @@ def main():
 
             # fp32: bf16 logits may be too coarse for the arg-max.
             miou = evaluate(
-                model, val_loader, TRAIN_CLASS_NAMES, amp_bf16=False,
+                model, val_loader, TRAIN_CLASS_NAMES, amp_bf16=False
             )["miou"]
 
             print(

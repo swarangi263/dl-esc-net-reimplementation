@@ -19,7 +19,7 @@ VOC classes plus 39 PASCAL-Context classes (voc20b.json), and every
 prediction of one of those 39 counts as background (CAT-Seg's
 VOCbEvaluator).
 
-Expected layout under the eval data root (see README Section 8):
+Expected layout under the eval data root (see docs/SETUP.md Section 5):
 
     ADE20K_2021_17_01/images_detectron2/validation/*.jpg
     ADE20K_2021_17_01/annotations_detectron2/validation/*.tif
@@ -41,8 +41,7 @@ from torch.utils.data import Dataset
 
 from datasets.build import build_coco_stuff_dataset
 from datasets.coco_stuff_labels import IGNORE_INDEX, TRAIN_CLASS_NAMES
-from datasets.transforms import build_transform
-
+from datasets.transforms import ESCNetTransform
 
 META_DIR = Path(__file__).resolve().parent / "meta"
 
@@ -117,7 +116,9 @@ class SemSegEvalDataset(Dataset):
         if not self.samples:
             raise RuntimeError(f"No *{label_ext} labels in {label_dir}")
 
-        missing = [str(image) for image, _ in self.samples if not image.exists()]
+        missing = [
+            str(image) for image, _ in self.samples if not image.exists()
+        ]
         if missing:
             raise RuntimeError(
                 f"{len(missing)} labels without an image, e.g. {missing[0]}"
@@ -132,8 +133,7 @@ class SemSegEvalDataset(Dataset):
 
         # 16-bit tifs open as mode "I;16"; values are kept.
         image, mask = self.transform(
-            Image.open(image_path).convert("RGB"),
-            Image.open(label_path),
+            Image.open(image_path).convert("RGB"), Image.open(label_path)
         )
 
         return {"image": image, "mask": mask, "image_id": image_path.stem}
@@ -147,7 +147,10 @@ def load_class_names(filename):
 
 def benchmark_available(name, data_root):
 
-    return name == "coco" or (Path(data_root) / BENCHMARKS[name]["labels"]).is_dir()
+    return (
+        name == "coco"
+        or (Path(data_root) / BENCHMARKS[name]["labels"]).is_dir()
+    )
 
 
 def build_benchmark(name, data_root):
@@ -182,8 +185,10 @@ def build_benchmark(name, data_root):
 
     return {
         "dataset": SemSegEvalDataset(
-            root / spec["images"], root / spec["labels"], spec["label_ext"],
-            build_transform(image_size=None, resize_mask=False),
+            root / spec["images"],
+            root / spec["labels"],
+            spec["label_ext"],
+            ESCNetTransform(image_size=None, resize_mask=False),
         ),
         "class_names": load_class_names(spec["classes"]),
         "ignore_index": spec["ignore_index"],

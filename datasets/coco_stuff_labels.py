@@ -1,47 +1,16 @@
 """
-COCO-Stuff label definitions and remapping for ESC-Net.
-
-Official COCO-Stuff stuffthingmaps:
-    raw pixel values: 0 ... 181
-    void/unlabeled:   255
-
-There are 182 possible raw IDs, but 11 COCO thing classes have
-no segmentation annotations. Therefore:
-
-    182 - 11 = 171 valid semantic classes
-
-ESC-Net is trained using these 171 semantic categories.
-
-We remap:
-
-    raw COCO-Stuff ID
-            ↓
-    contiguous ESC-Net training ID
-            ↓
-           0...170
-
-Void/unlabeled pixels remain 255.
+COCO-Stuff classes. stuffthingmaps use raw IDs 0..181 (255 = void);
+11 of the 182 have no annotations, leaving the 171 training classes,
+remapped to contiguous IDs 0..170 (255 stays ignore).
 """
 
 import torch
-
 
 IGNORE_INDEX = 255
 NUM_CLASSES = 171
 
 
-# ---------------------------------------------------------------------
-# Raw class names
-#
-# Index in this list == raw pixel value in stuffthingmaps.
-#
-# Example:
-#   RAW_CLASS_NAMES[0]   -> person
-#   RAW_CLASS_NAMES[1]   -> bicycle
-#   ...
-#   RAW_CLASS_NAMES[181] -> wood
-# ---------------------------------------------------------------------
-
+# Index = raw pixel value in stuffthingmaps.
 RAW_CLASS_NAMES = [
     "person",
     "bicycle",
@@ -228,13 +197,7 @@ RAW_CLASS_NAMES = [
 ]
 
 
-# ---------------------------------------------------------------------
-# Raw IDs corresponding to COCO thing categories that have no
-# segmentation annotations in COCO-Stuff.
-#
-# These values therefore need to be excluded from the 171-class set.
-# ---------------------------------------------------------------------
-
+# COCO thing classes without annotations in COCO-Stuff.
 INVALID_RAW_IDS = {
     11,  # street sign
     25,  # hat
@@ -250,10 +213,6 @@ INVALID_RAW_IDS = {
 }
 
 
-# ---------------------------------------------------------------------
-# Build list of valid raw IDs.
-# ---------------------------------------------------------------------
-
 VALID_RAW_IDS = [
     raw_id
     for raw_id in range(len(RAW_CLASS_NAMES))
@@ -266,97 +225,35 @@ assert len(INVALID_RAW_IDS) == 11
 assert len(VALID_RAW_IDS) == NUM_CLASSES
 
 
-# ---------------------------------------------------------------------
-# Training class names.
-#
-# Their index corresponds exactly to the contiguous ESC-Net training ID.
-#
-# Example:
-#
-#   TRAIN_CLASS_NAMES[0] -> "person"
-#   TRAIN_CLASS_NAMES[1] -> "bicycle"
-#   ...
-#   len(TRAIN_CLASS_NAMES) == 171
-# ---------------------------------------------------------------------
-
-TRAIN_CLASS_NAMES = [
-    RAW_CLASS_NAMES[raw_id]
-    for raw_id in VALID_RAW_IDS
-]
+# Index = training ID.
+TRAIN_CLASS_NAMES = [RAW_CLASS_NAMES[raw_id] for raw_id in VALID_RAW_IDS]
 
 
 assert len(TRAIN_CLASS_NAMES) == NUM_CLASSES
 
 
-# ---------------------------------------------------------------------
-# raw ID -> training ID dictionaries
-# ---------------------------------------------------------------------
-
 RAW_TO_TRAIN_ID = {
-    raw_id: train_id
-    for train_id, raw_id in enumerate(VALID_RAW_IDS)
+    raw_id: train_id for train_id, raw_id in enumerate(VALID_RAW_IDS)
 }
 
 
-TRAIN_TO_RAW_ID = {
-    train_id: raw_id
-    for raw_id, train_id in RAW_TO_TRAIN_ID.items()
-}
-
-
-# ---------------------------------------------------------------------
-# Fast lookup table.
-#
-# LUT contains 256 positions because masks are uint8.
-#
-# Default everything to IGNORE_INDEX.
-# Valid raw labels are overwritten with contiguous IDs.
-# ---------------------------------------------------------------------
-
+# uint8 raw value -> training ID, IGNORE_INDEX by default.
 RAW_TO_TRAIN_LUT = torch.full(
-    (256,),
-    fill_value=IGNORE_INDEX,
-    dtype=torch.long,
+    (256,), fill_value=IGNORE_INDEX, dtype=torch.long
 )
 
 for raw_id, train_id in RAW_TO_TRAIN_ID.items():
     RAW_TO_TRAIN_LUT[raw_id] = train_id
 
 
-def remap_mask(
-    mask: torch.Tensor,
-) -> torch.Tensor:
-    """
-    Convert a raw COCO-Stuff mask into contiguous ESC-Net IDs.
-
-    Parameters
-    ----------
-    mask : torch.Tensor
-        Raw mask with shape [H, W].
-
-        Expected values:
-            valid raw IDs: 0...181
-            void:          255
-
-    Returns
-    -------
-    torch.LongTensor
-        Shape [H, W].
-
-        Values:
-            semantic classes: 0...170
-            ignored pixels:   255
-    """
+def remap_mask(mask: torch.Tensor) -> torch.Tensor:
+    """Raw [H, W] mask (0..181, 255) -> long [H, W] (0..170, 255)."""
 
     if not isinstance(mask, torch.Tensor):
-        raise TypeError(
-            f"mask must be torch.Tensor, got {type(mask)}"
-        )
+        raise TypeError(f"mask must be torch.Tensor, got {type(mask)}")
 
     if mask.ndim != 2:
-        raise ValueError(
-            f"Expected [H,W] mask, got shape {tuple(mask.shape)}"
-        )
+        raise ValueError(f"Expected [H,W] mask, got shape {tuple(mask.shape)}")
 
     mask = mask.long()
 
@@ -372,15 +269,3 @@ def remap_mask(
     remapped = lut[mask]
 
     return remapped
-
-
-def get_class_names():
-    """
-    Return the 171 ESC-Net / COCO-Stuff training class names.
-    """
-
-    return list(TRAIN_CLASS_NAMES)
-
-
-def get_num_classes():
-    return NUM_CLASSES

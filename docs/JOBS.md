@@ -1,237 +1,92 @@
-# Jobs: Tests and Training
+# Jobs: Smoke Test, Diagnostics and Training
 
-How to run the component tests and train ESC-Net. Environment, datasets and
-evaluation are in [`SETUP.md`](SETUP.md); queue limits, logs and service units
-in [`SETUP.md` Section 3](SETUP.md#3-running-jobs-on-nscc).
+How to check the code, run the diagnostics and train ESC-Net.
+Environment, datasets and evaluation are in [`SETUP.md`](SETUP.md);
+queue limits, logs and service units in
+[`SETUP.md` Section 3](SETUP.md#3-running-jobs-on-nscc).
 
-1. [Component tests (interactive)](#1-component-tests-interactive)
-2. [PBS jobs](#2-pbs-jobs)
-3. [Recommended run order](#3-recommended-run-order)
+1. [Smoke test](#1-smoke-test)
+2. [Diagnostics and visualisations](#2-diagnostics-and-visualisations)
+3. [PBS jobs](#3-pbs-jobs)
 4. [Training](#4-training)
 
 ---
 
-## 1. Component Tests (Interactive)
+## 1. Smoke Test
 
-Before running scripts:
+`scripts/smoke_test.py` checks the code after a change, before a long
+training job:
+
+- **unit checks** on synthetic tensors (CPU or GPU, no CLIP or data):
+  PPG prompts, SAM prompt encoder and block, VLF, mask decoder, and
+  that class chunking and gradient checkpointing do not change outputs
+  or gradients;
+- **`--full`** (GPU): builds the model from a config and checks that
+  the SAM weights load, the correlation heads start at zero, the
+  output shapes, a finite training loss, gradients in both learning-rate
+  groups and `predict()`; with `--data-root` also one real batch.
 
 ```bash
-cd $HOME/scratch/dl-esc-net-reimplementation
+qsub jobs/smoke_test.pbs                                    # ViT-B/16, configs/escnet.yaml
+qsub -v MODEL=ViT-L/14@336px jobs/smoke_test.pbs            # run 7 as trained
+```
 
+Interactively, from the project root:
+
+```bash
 module purge
 module load miniforge3
 conda activate $HOME/scratch/conda_envs/escnet
-
 export PYTHONPATH="$PWD:${PYTHONPATH:-}"
-```
 
-### Inspect COCO-Stuff
-
-```bash
-python scripts/inspect_coco.py
-```
-
-### Test DataLoader
-
-```bash
-python scripts/test_dataloader.py \
-    --data-root data/coco_stuff164k \
-    --image-size 336 \
-    --batch-size 8 \
-    --num-workers 4
-```
-
-### Test CLIP Text Encoder
-
-```bash
-python scripts/test_clip_text.py \
-    --model "ViT-B/16" \
-    --fine-tune-attention
-```
-
-### Test CLIP Spatial Vision Encoder
-
-```bash
-python scripts/test_clip_vision.py \
-    --data-root data/coco_stuff164k \
-    --model "ViT-B/16" \
-    --image-size 336 \
-    --batch-size 2 \
-    --num-workers 2
-```
-
-### Test Vision-Language Correlation
-
-```bash
-python scripts/test_correlation.py \
-    --data-root data/coco_stuff164k \
-    --model "ViT-B/16" \
-    --image-size 336 \
-    --batch-size 2 \
-    --num-workers 2
-```
-
-### Visualize Correlation Maps
-
-```bash
-python scripts/visualize_correlation.py \
-    --data-root data/coco_stuff164k \
-    --split val \
-    --sample-index 0 \
-    --model "ViT-B/16" \
-    --image-size 336 \
-    --max-classes 6 \
-    --output-dir outputs/correlation_vis
-```
-
-### Test Full ViT-B/16 Pipeline
-
-```bash
-python scripts/test_vision_language_pipeline.py \
-    --data-root data/coco_stuff164k \
-    --model "ViT-B/16" \
-    --image-size 336 \
-    --batch-size 2 \
-    --num-workers 2
-```
-
-### Test Full ViT-L/14 Pipeline
-
-```bash
-python scripts/test_vision_language_pipeline.py \
-    --data-root data/coco_stuff164k \
-    --model "ViT-L/14" \
-    --image-size 336 \
-    --batch-size 1 \
-    --num-workers 2
-```
-
-### Test PPG + SAM Prompt Encoder
-
-```bash
-python scripts/test_ppg.py \
-    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
-```
-
-### Test CLIP → PPG → SAM Prompt Encoder
-
-```bash
-python scripts/test_ppg_pipeline.py \
-    --data-root data/coco_stuff164k \
-    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
-```
-
-### Visualize PPG
-
-```bash
-python scripts/visualize_ppg.py \
-    --data-root data/coco_stuff164k \
-    --sample-index 0
-```
-
-For ViT-L/14, add `--model "ViT-L/14" --batch-size 1`.
-
-### Test SAM Block / VLF / Mask Decoder (synthetic)
-
-```bash
-python scripts/test_sam_block.py \
-    --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth
-
-python scripts/test_vlf.py
-
-python scripts/test_mask_decoder.py
-```
-
-### Test ESC-Net Pipeline Stage by Stage
-
-`--stage sam` stops after the SAM block, `--stage vlf` after VLF,
-`--stage full` runs the decoder plus a backward pass and a few
-optimizer steps. Details in [`02_README_SAM.md`](02_README_SAM.md),
-[`03_README_VLF.md`](03_README_VLF.md), [`04_README_MASK.md`](04_README_MASK.md).
-
-```bash
-python scripts/test_escnet_pipeline.py \
-    --data-root data/coco_stuff164k \
-    --stage full \
-    --model "ViT-B/16" \
+python scripts/smoke_test.py                                # unit checks only
+python scripts/smoke_test.py --full --model ViT-B/16 \
     --sam-checkpoint checkpoints/sam_vit_b_01ec64.pth \
-    --batch-size 1
+    --data-root data/coco_stuff164k
+```
+
+The log ends with `SMOKE TEST: PASS`; the first failed check stops it
+with `FAIL: <check>`.
+
+---
+
+## 2. Diagnostics and Visualisations
+
+| Script | Job | What it does |
+|---|---|---|
+| `scripts/visualize_correlation.py` | `visualize_correlation.pbs` | CLIP correlation maps of one image |
+| `scripts/visualize_ppg.py` | `visualize_ppg.pbs` | PPG stages (Fig. 3) of one image, in `outputs/ppg_vis/` |
+| `scripts/eval_clip_correlation.py` | `eval_clip_correlation.pbs` | zero-shot mIoU of the CLIP correlation alone (argmax of C_v&l), original vs fine-tuned CLIP |
+
+```bash
+qsub jobs/visualize_correlation.pbs
+qsub jobs/visualize_ppg.pbs
+qsub -v CHECKPOINT=<run>/best.pth,BENCHMARK=a150 jobs/eval_clip_correlation.pbs
 ```
 
 ---
 
-## 2. PBS Jobs
-
-The available PBS jobs are:
+## 3. PBS Jobs
 
 ```text
 jobs/
-├── test_clip_text.pbs
-├── test_clip_vision.pbs
-├── test_correlation.pbs
-├── visualize_correlation.pbs
-├── test_pipeline.pbs
-├── test_pipeline_vitl14.pbs
-├── test_ppg.pbs
-├── test_ppg_pipeline.pbs
-├── visualize_ppg.pbs
-├── test_sam_block.pbs
-├── test_vlf.pbs
-├── test_mask_decoder.pbs
-├── train.pbs
-├── evaluate.pbs
-└── prepare_eval_data.pbs
+├── smoke_test.pbs              Section 1
+├── visualize_correlation.pbs   Section 2
+├── visualize_ppg.pbs           Section 2
+├── eval_clip_correlation.pbs   Section 2
+├── train.pbs                   Section 4
+├── evaluate.pbs                SETUP.md Section 6
+├── extract_coco.pbs            SETUP.md Section 4 (one-time data setup)
+├── extract_annotations.pbs     SETUP.md Section 4 (one-time data setup)
+└── prepare_eval_data.pbs       SETUP.md Section 5.3 (one-time data setup)
 ```
 
-`train.pbs` is described in Section 4; `evaluate.pbs` and
-`prepare_eval_data.pbs` in [`SETUP.md`](SETUP.md) Sections 6 and 5.3.
+Submit from the project root (`$HOME/scratch/dl-esc-net-reimplementation`).
+Logs go to `logs/`, one file per job named by job ID; `qstat -u $USER`
+lists your jobs.
 
-Submit the jobs from the project root:
-
-```bash
-cd $HOME/scratch/dl-esc-net-reimplementation
-```
-
-| Test | Command |
-|---|---|
-| CLIP text | `qsub jobs/test_clip_text.pbs` |
-| CLIP vision | `qsub jobs/test_clip_vision.pbs` |
-| Correlation | `qsub jobs/test_correlation.pbs` |
-| Correlation visualization | `qsub jobs/visualize_correlation.pbs` |
-| Full ViT-B/16 pipeline | `qsub jobs/test_pipeline.pbs` |
-| Full ViT-L/14 pipeline | `qsub jobs/test_pipeline_vitl14.pbs` |
-| PPG | `qsub jobs/test_ppg.pbs` |
-| PPG pipeline | `qsub jobs/test_ppg_pipeline.pbs` |
-| PPG visualization (images in `outputs/ppg_vis/`) | `qsub jobs/visualize_ppg.pbs` |
-| SAM block (unit test + pipeline up to SAM block) | `qsub jobs/test_sam_block.pbs` |
-| VLF (unit test + pipeline up to VLF) | `qsub jobs/test_vlf.pbs` |
-| Mask decoder (unit test + full model forward/backward) | `qsub jobs/test_mask_decoder.pbs` |
-
-Logs go to `logs/`, one file per job named by job ID. Check submitted
-jobs with `qstat -u $USER`.
-
----
-
-## 3. Recommended Run Order
-
-```text
-1. test_dataloader.py
-2. test_clip_text.pbs
-3. test_clip_vision.pbs
-4. test_correlation.pbs
-5. visualize_correlation.pbs
-6. test_pipeline.pbs
-7. test_pipeline_vitl14.pbs
-8. test_ppg.pbs
-9. test_ppg_pipeline.pbs
-10. visualize_ppg.pbs
-11. test_sam_block.pbs
-12. test_vlf.pbs
-13. test_mask_decoder.pbs
-14. train.pbs     (short test run, Section 4.2)
-15. evaluate.pbs  (SETUP.md Section 6)
-16. prepare_eval_data.pbs, then evaluate.pbs on the zero-shot benchmarks (SETUP.md Sections 5–6)
-```
+Order for a fresh setup: data (SETUP.md Sections 4–5), `smoke_test.pbs`,
+a short `train.pbs` run (Section 4.1), the full run, then `evaluate.pbs`.
 
 ---
 
@@ -242,7 +97,7 @@ single GPU. The training setup is listed in the
 [README](../README.md#training-setup). `--model`, `--iterations` and
 `--batch-size` override the config for a single run.
 
-Output in `runs/<OUTPUT_DIR>/`:
+Output in `OUTPUT_DIR`:
 
 - `last.pth`: written every 2,000 iterations and at the end. If it
   exists when the job starts, training **resumes** from it.
@@ -284,15 +139,21 @@ to plan the full run.
 ### 4.2 Full training run
 
 ```bash
-qsub -l walltime=24:00:00 \
-     -v MODEL=ViT-L/14,ITERATIONS=80000,OUTPUT_DIR=runs/vitl14 \
+qsub -q glong -l walltime=80:00:00 \
+     -v MODEL=ViT-L/14@336px,ITERATIONS=80000,CONFIG=configs/escnet.yaml,OUTPUT_DIR=$HOME/scratch/escnet_runs/<name> \
      jobs/train.pbs
 ```
 
-- **Time:** ViT-L/14, 80k iterations, batch 4 takes about 70 h on one
-  A100 40 GB.
+`CONFIG` selects the config: `configs/escnet.yaml` is run 7, the final
+model. For run 6, copy it and set `data.augment: false` and
+`sam_block.per_class_vlf: false` (see [`RESULTS.md`](RESULTS.md)). `MODEL` overrides `clip.backbone` and
+defaults to ViT-B/16 (the short test run), so always set it for a full
+run.
+
+- **Time:** ViT-L/14@336px, 80k iterations, batch 4 takes about 46 h on
+  one A100 40 GB (run 7: 1.99 s/it, 17.1 GB; run 6: 1.88 s/it).
 - **Walltime:** if the job is stopped by its time limit, submit the
-  **same command** again. It resumes from `runs/vitl14/last.pth`
+  **same command** again. It resumes from `<OUTPUT_DIR>/last.pth`
   (at most 2,000 iterations are repeated).
 - **Out of memory:** the paper used 4 GPUs (batch 4 in total). On one
   GPU, keep `esc.class_chunk_size: 16` and `esc.checkpoint_chunks: true`

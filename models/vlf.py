@@ -1,11 +1,7 @@
 """
-Vision-Language Fusion (VLF) module for ESC-Net.
-
-Paper:
-    Section 3.5 - Vision-Language Fusion Module, Figure 4
-
-VLF refines the correlation map using the SAM-refined image feature
-F'_v (image guidance) and the CLIP text feature F_l (text guidance).
+Vision-Language Fusion (paper Sec. 3.5, Fig. 4): refines the
+correlation map with the SAM-refined image feature F'_v and the CLIP
+text feature F_l.
 
     (a) Vision attention (per class n, all classes batched):
 
@@ -25,10 +21,10 @@ F'_v (image guidance) and the CLIP text feature F_l (text guidance).
 
     C = CLIP width, W = VLF width (vlf.dim, default C).
 
-Both blocks follow Figure 4: Norm -> MHA -> Norm -> FFN (pre-norm,
-with residual connections, as in Swin).
+Both blocks are pre-norm with residuals (Fig. 4): Norm -> MHA -> Norm
+-> FFN.
 
-Implementation choices not fixed by the paper (see 03_README_VLF.md):
+[not in paper] (see docs/03_README_VLF.md):
 
     - window size 7 (Swin default), zero-padding to a multiple of 7
       (21x21 needs none, 24x24 is padded to 28x28) and padded keys
@@ -55,7 +51,6 @@ import torch.nn.functional as F
 
 from models.chunking import run_class_chunks
 
-
 DEFAULT_WINDOW_SIZE = 7
 DEFAULT_HEAD_DIM = 64
 DEFAULT_MLP_RATIO = 4.0
@@ -63,14 +58,7 @@ DEFAULT_MLP_RATIO = 4.0
 MASK_VALUE = -100.0
 
 
-# ---------------------------------------------------------------------
-# Window helpers
-# ---------------------------------------------------------------------
-
-def window_partition(
-    x: torch.Tensor,
-    window_size: int,
-) -> torch.Tensor:
+def window_partition(x: torch.Tensor, window_size: int) -> torch.Tensor:
     """
     [B, H, W, C] -> [B, nW, ws*ws, C]   (H, W multiples of ws)
     """
@@ -87,18 +75,12 @@ def window_partition(
     )
 
     return x.permute(0, 1, 3, 2, 4, 5).reshape(
-        batch_size,
-        -1,
-        window_size * window_size,
-        channels,
+        batch_size, -1, window_size * window_size, channels
     )
 
 
 def window_reverse(
-    windows: torch.Tensor,
-    window_size: int,
-    height: int,
-    width: int,
+    windows: torch.Tensor, window_size: int, height: int, width: int
 ) -> torch.Tensor:
     """
     [B, nW, ws*ws, C] -> [B, H, W, C]
@@ -117,10 +99,7 @@ def window_reverse(
     )
 
     return x.permute(0, 1, 3, 2, 4, 5).reshape(
-        batch_size,
-        height,
-        width,
-        channels,
+        batch_size, height, width, channels
     )
 
 
@@ -134,23 +113,12 @@ def build_window_mask(
     device: torch.device,
 ) -> torch.Tensor:
     """
-    Additive attention mask for (shifted) windows over a padded grid.
-
-    Blocks attention
-        - between regions that are only adjacent because of the cyclic
-          shift (standard Swin SW-MSA mask)
-        - to padded key positions
-
-    Returns
-    -------
-    mask : Tensor
-        [nW, ws*ws, ws*ws], 0 or MASK_VALUE.
+    Additive mask [nW, ws*ws, ws*ws] (0 or MASK_VALUE) that blocks
+    attention between regions only adjacent through the cyclic shift
+    (Swin SW-MSA) and to padded keys.
     """
 
-    region = torch.zeros(
-        1, padded_height, padded_width, 1,
-        device=device,
-    )
+    region = torch.zeros(1, padded_height, padded_width, 1, device=device)
 
     if shift_size > 0:
 
@@ -167,36 +135,25 @@ def build_window_mask(
                 region[:, h_slice, w_slice, :] = count
                 count += 1
 
-    valid = torch.zeros(
-        1, padded_height, padded_width, 1,
-        device=device,
-    )
+    valid = torch.zeros(1, padded_height, padded_width, 1, device=device)
 
     valid[:, :height, :width, :] = 1.0
 
     if shift_size > 0:
         valid = torch.roll(
-            valid,
-            shifts=(-shift_size, -shift_size),
-            dims=(1, 2),
+            valid, shifts=(-shift_size, -shift_size), dims=(1, 2)
         )
 
     # [nW, N]
     region = window_partition(region, window_size)[0, ..., 0]
     valid = window_partition(valid, window_size)[0, ..., 0]
 
-    mask = (
-        region.unsqueeze(1) != region.unsqueeze(2)
-    ).float() * MASK_VALUE
+    mask = (region.unsqueeze(1) != region.unsqueeze(2)).float() * MASK_VALUE
 
     mask = mask + (1.0 - valid).unsqueeze(1) * MASK_VALUE
 
     return mask
 
-
-# ---------------------------------------------------------------------
-# Vision attention, Figure 4 (a)
-# ---------------------------------------------------------------------
 
 class WindowAttention(nn.Module):
     """
@@ -204,12 +161,7 @@ class WindowAttention(nn.Module):
     Swin relative position bias.
     """
 
-    def __init__(
-        self,
-        dim: int,
-        window_size: int,
-        num_heads: int,
-    ):
+    def __init__(self, dim: int, window_size: int, num_heads: int):
         super().__init__()
 
         if dim % num_heads != 0:
@@ -229,10 +181,7 @@ class WindowAttention(nn.Module):
             torch.zeros((2 * window_size - 1) ** 2, num_heads)
         )
 
-        nn.init.trunc_normal_(
-            self.relative_position_bias_table,
-            std=0.02,
-        )
+        nn.init.trunc_normal_(self.relative_position_bias_table, std=0.02)
 
         coords = torch.stack(
             torch.meshgrid(
@@ -242,19 +191,14 @@ class WindowAttention(nn.Module):
             )
         ).flatten(1)
 
-        relative = (
-            coords[:, :, None] - coords[:, None, :]
-        ).permute(1, 2, 0) + (window_size - 1)
+        relative = (coords[:, :, None] - coords[:, None, :]).permute(
+            1, 2, 0
+        ) + (window_size - 1)
 
-        index = (
-            relative[..., 0] * (2 * window_size - 1)
-            + relative[..., 1]
-        )
+        index = relative[..., 0] * (2 * window_size - 1) + relative[..., 1]
 
         self.register_buffer(
-            "relative_position_index",
-            index,
-            persistent=False,
+            "relative_position_index", index, persistent=False
         )
 
     def relative_position_bias(self) -> torch.Tensor:
@@ -268,16 +212,12 @@ class WindowAttention(nn.Module):
             self.relative_position_index.reshape(-1)
         ]
 
-        return bias.view(
-            num_tokens,
-            num_tokens,
-            self.num_heads,
-        ).permute(2, 0, 1)
+        return bias.view(num_tokens, num_tokens, self.num_heads).permute(
+            2, 0, 1
+        )
 
     def forward(
-        self,
-        windows: torch.Tensor,
-        mask: Optional[torch.Tensor] = None,
+        self, windows: torch.Tensor, mask: Optional[torch.Tensor] = None
     ) -> torch.Tensor:
         """
         windows : [B, nW, N, C]
@@ -288,14 +228,18 @@ class WindowAttention(nn.Module):
 
         batch_size, num_windows, num_tokens, channels = windows.shape
 
-        qkv = self.qkv(windows).view(
-            batch_size,
-            num_windows,
-            num_tokens,
-            3,
-            self.num_heads,
-            channels // self.num_heads,
-        ).permute(3, 0, 1, 4, 2, 5)
+        qkv = (
+            self.qkv(windows)
+            .view(
+                batch_size,
+                num_windows,
+                num_tokens,
+                3,
+                self.num_heads,
+                channels // self.num_heads,
+            )
+            .permute(3, 0, 1, 4, 2, 5)
+        )
 
         # each [B, nW, heads, N, d]
         q, k, v = qkv[0], qkv[1], qkv[2]
@@ -309,11 +253,10 @@ class WindowAttention(nn.Module):
 
         attn = attn.softmax(dim=-1)
 
-        out = (attn @ v).permute(0, 1, 3, 2, 4).reshape(
-            batch_size,
-            num_windows,
-            num_tokens,
-            channels,
+        out = (
+            (attn @ v)
+            .permute(0, 1, 3, 2, 4)
+            .reshape(batch_size, num_windows, num_tokens, channels)
         )
 
         return self.proj(out)
@@ -321,19 +264,13 @@ class WindowAttention(nn.Module):
 
 class FeedForward(nn.Module):
 
-    def __init__(
-        self,
-        dim: int,
-        mlp_ratio: float = DEFAULT_MLP_RATIO,
-    ):
+    def __init__(self, dim: int, mlp_ratio: float = DEFAULT_MLP_RATIO):
         super().__init__()
 
         hidden = int(dim * mlp_ratio)
 
         self.net = nn.Sequential(
-            nn.Linear(dim, hidden),
-            nn.GELU(),
-            nn.Linear(hidden, dim),
+            nn.Linear(dim, hidden), nn.GELU(), nn.Linear(hidden, dim)
         )
 
     def forward(self, x):
@@ -370,10 +307,7 @@ class VisionAttentionBlock(nn.Module):
         self.ffn = FeedForward(dim, mlp_ratio)
         self.norm2 = nn.LayerNorm(dim)
 
-    def window_attention(
-        self,
-        x: torch.Tensor,
-    ) -> torch.Tensor:
+    def window_attention(self, x: torch.Tensor) -> torch.Tensor:
 
         _, height, width, _ = x.shape
 
@@ -381,9 +315,7 @@ class VisionAttentionBlock(nn.Module):
 
         # Swin: no shift when everything fits in a single window.
         shift_size = (
-            ws // 2
-            if self.shift and (height > ws or width > ws)
-            else 0
+            ws // 2 if self.shift and (height > ws or width > ws) else 0
         )
 
         pad_h = (ws - height % ws) % ws
@@ -394,45 +326,25 @@ class VisionAttentionBlock(nn.Module):
         padded_h, padded_w = height + pad_h, width + pad_w
 
         if shift_size > 0:
-            x = torch.roll(
-                x,
-                shifts=(-shift_size, -shift_size),
-                dims=(1, 2),
-            )
+            x = torch.roll(x, shifts=(-shift_size, -shift_size), dims=(1, 2))
 
         mask = None
 
         if shift_size > 0 or pad_h > 0 or pad_w > 0:
             mask = build_window_mask(
-                height,
-                width,
-                padded_h,
-                padded_w,
-                ws,
-                shift_size,
-                x.device,
+                height, width, padded_h, padded_w, ws, shift_size, x.device
             ).to(x.dtype)
 
-        windows = self.attn(
-            window_partition(x, ws),
-            mask,
-        )
+        windows = self.attn(window_partition(x, ws), mask)
 
         x = window_reverse(windows, ws, padded_h, padded_w)
 
         if shift_size > 0:
-            x = torch.roll(
-                x,
-                shifts=(shift_size, shift_size),
-                dims=(1, 2),
-            )
+            x = torch.roll(x, shifts=(shift_size, shift_size), dims=(1, 2))
 
         return x[:, :height, :width, :].contiguous()
 
-    def forward(
-        self,
-        x: torch.Tensor,
-    ) -> torch.Tensor:
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
 
         x = self.input_proj(x)
 
@@ -441,10 +353,6 @@ class VisionAttentionBlock(nn.Module):
 
         return x
 
-
-# ---------------------------------------------------------------------
-# Language attention, Figure 4 (b)
-# ---------------------------------------------------------------------
 
 class LinearCrossAttention(nn.Module):
     """
@@ -460,11 +368,7 @@ class LinearCrossAttention(nn.Module):
     """
 
     def __init__(
-        self,
-        dim: int,
-        text_dim: int,
-        num_heads: int,
-        eps: float = 1e-6,
+        self, dim: int, text_dim: int, num_heads: int, eps: float = 1e-6
     ):
         super().__init__()
 
@@ -482,9 +386,7 @@ class LinearCrossAttention(nn.Module):
         self.out_proj = nn.Linear(dim, dim)
 
     def forward(
-        self,
-        queries: torch.Tensor,
-        text: torch.Tensor,
+        self, queries: torch.Tensor, text: torch.Tensor
     ) -> torch.Tensor:
         """
         queries : [M, Nc, C]   (M = B * H * W)
@@ -515,9 +417,7 @@ class LinearCrossAttention(nn.Module):
 
         out = numerator / (denominator.unsqueeze(-1) + self.eps)
 
-        return self.out_proj(
-            out.reshape(num_queries, num_classes, channels)
-        )
+        return self.out_proj(out.reshape(num_queries, num_classes, channels))
 
 
 class LanguageAttentionBlock(nn.Module):
@@ -540,11 +440,7 @@ class LanguageAttentionBlock(nn.Module):
         self.ffn = FeedForward(dim, mlp_ratio)
         self.norm2 = nn.LayerNorm(dim)
 
-    def forward(
-        self,
-        x: torch.Tensor,
-        text: torch.Tensor,
-    ) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, text: torch.Tensor) -> torch.Tensor:
 
         x = x + self.attn(self.norm1(x), text)
         x = x + self.ffn(self.norm2(x))
@@ -552,52 +448,18 @@ class LanguageAttentionBlock(nn.Module):
         return x
 
 
-# ---------------------------------------------------------------------
-# VLF
-# ---------------------------------------------------------------------
-
 class VisionLanguageFusion(nn.Module):
     """
-    ESC-Net Vision-Language Fusion block.
+    One VLF block.
 
-    Parameters
-    ----------
-    dim : int
-        W, the VLF width (width of C'_v&l).
-
-    vision_dim : int, optional
-        Width of F'_v. Defaults to dim.
-
-    text_dim : int, optional
-        Width of F_l. Defaults to vision_dim (CLIP joint space).
-
-    num_heads : int, optional
-        Defaults to dim // 64.
-
-    window_size : int
-        Swin window size for the vision attention.
-
-    shift : bool
-        Use shifted windows (Swin SW-MSA) in this block.
-
-    mlp_ratio : float
-        FFN hidden size = mlp_ratio * dim.
-
-    corr_kernel : int
-        Kernel size of the correlation embedding conv (odd, "same"
-        padding). 1 = all runs up to M; 7 = CAT-Seg.
-
-    guidance_dim : int, optional
-        If set, F'_v (3x3 conv + ReLU) and F_l (linear + ReLU) are
-        projected to this width before the VLF, as CAT-Seg does for
-        its appearance / text guidance. None = use them at full width.
-
-    class_chunk_size : int, optional
-        Classes per call (memory only, same output). None = all.
-
-    checkpoint_chunks : bool
-        Recompute each class chunk in the backward pass instead of
-        storing its activations. Only active in training mode.
+    dim                W, the VLF width (width of C'_v&l).
+    vision_dim         width of F'_v (default dim).
+    text_dim           width of F_l (default vision_dim).
+    num_heads          default dim // 64.
+    shift              shifted windows (Swin SW-MSA) in this block.
+    class_chunk_size   classes per call, memory only (None = all).
+    checkpoint_chunks  recompute each chunk in the backward pass
+                       (training only).
     """
 
     def __init__(
@@ -609,17 +471,10 @@ class VisionLanguageFusion(nn.Module):
         window_size: int = DEFAULT_WINDOW_SIZE,
         shift: bool = False,
         mlp_ratio: float = DEFAULT_MLP_RATIO,
-        corr_kernel: int = 1,
-        guidance_dim: Optional[int] = None,
         class_chunk_size: Optional[int] = 16,
         checkpoint_chunks: bool = False,
     ):
         super().__init__()
-
-        if corr_kernel < 1 or corr_kernel % 2 == 0:
-            raise ValueError(
-                f"corr_kernel must be a positive odd number, got {corr_kernel}."
-            )
 
         vision_dim = dim if vision_dim is None else vision_dim
         text_dim = vision_dim if text_dim is None else text_dim
@@ -631,36 +486,11 @@ class VisionLanguageFusion(nn.Module):
         self.checkpoint_chunks = checkpoint_chunks
 
         # Figure 4 (a) "Conv": C^n_v&l [1, H, W] -> C^n_e [W, H, W].
-        # Kernel size not in the paper; CAT-Seg uses 7x7.
-        self.corr_embed = nn.Conv2d(
-            1, dim, kernel_size=corr_kernel, padding=corr_kernel // 2,
-        )
-
-        # [not in paper, CAT-Seg guidance projections] F'_v and F_l
-        # projected to guidance_dim. CAT-Seg projects once for all
-        # layers; here every block has its own, since F'_v changes
-        # from block to block.
-        if guidance_dim is None:
-            self.vision_guidance = None
-            self.text_guidance = None
-            guided_vision_dim = vision_dim
-            guided_text_dim = text_dim
-        else:
-            self.vision_guidance = nn.Sequential(
-                nn.Conv2d(vision_dim, guidance_dim, kernel_size=3, padding=1),
-                nn.ReLU(),
-            )
-            self.text_guidance = nn.Sequential(
-                nn.Linear(text_dim, guidance_dim),
-                nn.ReLU(),
-            )
-            guided_vision_dim = guidance_dim
-            guided_text_dim = guidance_dim
-
-        self.guided_vision_dim = guided_vision_dim
+        # [not in paper] kernel size 1 (CAT-Seg's 7x7: ablation N, no gain).
+        self.corr_embed = nn.Conv2d(1, dim, kernel_size=1)
 
         self.vision_block = VisionAttentionBlock(
-            in_dim=dim + guided_vision_dim,
+            in_dim=dim + vision_dim,
             dim=dim,
             num_heads=num_heads,
             window_size=window_size,
@@ -670,7 +500,7 @@ class VisionLanguageFusion(nn.Module):
 
         self.language_block = LanguageAttentionBlock(
             dim=dim,
-            text_dim=guided_text_dim,
+            text_dim=text_dim,
             num_heads=num_heads,
             mlp_ratio=mlp_ratio,
         )
@@ -682,23 +512,13 @@ class VisionLanguageFusion(nn.Module):
         text_features: torch.Tensor,
     ) -> torch.Tensor:
         """
-        Parameters
-        ----------
-        correlation : Tensor
-            C_v&l, [B, Nc, H, W].
+        correlation      C_v&l [B, Nc, H, W]
+        vision_features  F'_v [B, C, H, W], shared by all classes, or
+                         [B, Nc, C, H, W], one per class
+                         (sam_block.per_class_vlf)
+        text_features    F_l [Nc, C]
 
-        vision_features : Tensor
-            F'_v from the SAM block, [B, C, H, W], shared by all
-            classes; or [B, Nc, C, H, W], one map per class
-            (sam_block.per_class_vlf).
-
-        text_features : Tensor
-            F_l, [Nc, C].
-
-        Returns
-        -------
-        refined : Tensor
-            C'_v&l, [B, Nc, W, H, W] (W = dim).
+        Returns C'_v&l [B, Nc, W, H, W].
         """
 
         num_classes = correlation.shape[1]
@@ -723,29 +543,19 @@ class VisionLanguageFusion(nn.Module):
                 f"{num_classes} correlation maps."
             )
 
-        # Projected once here: shared by every class chunk.
-        if self.text_guidance is not None:
-            text_features = self.text_guidance(text_features)
-
-        if self.vision_guidance is not None and not per_class_vision:
-            vision_features = self.vision_guidance(vision_features)
-
         # Classes are independent here: in (b) the keys / values are
         # F_l only. Every chunk therefore gets the FULL F_l, and the
-        # chunked result equals the unchunked one.
+        # chunked result equals the unchunked one. Per-class F'_v is
+        # split with the correlation; a shared F'_v goes to every chunk.
         if per_class_vision:
-            return run_class_chunks(
-                self._fuse,
-                (correlation, vision_features),
-                text_features,
-                chunk_size=self.class_chunk_size,
-                use_checkpoint=self.checkpoint_chunks and self.training,
-            )
+            per_class, shared = (correlation, vision_features), ()
+        else:
+            per_class, shared = correlation, (vision_features,)
 
         return run_class_chunks(
             self._fuse,
-            correlation,
-            vision_features,
+            per_class,
+            *shared,
             text_features,
             chunk_size=self.class_chunk_size,
             use_checkpoint=self.checkpoint_chunks and self.training,
@@ -769,53 +579,42 @@ class VisionLanguageFusion(nn.Module):
 
         batch_size, num_classes, height, width = correlation.shape
         channels = self.dim
-        # -------------------------------------------------------------
         # (a) image guidance, one problem per (b, n)
-        # -------------------------------------------------------------
 
         embedded = self.corr_embed(
-            correlation.reshape(
-                batch_size * num_classes, 1, height, width,
-            )
+            correlation.reshape(batch_size * num_classes, 1, height, width)
         )
 
         if vision_features.dim() == 4:
-            # Shared F'_v, already projected in forward().
-            vision = vision_features.unsqueeze(1).expand(
-                -1, num_classes, -1, -1, -1,
-            ).reshape(
-                batch_size * num_classes, self.guided_vision_dim,
-                height, width,
-            )
-        else:
-            vision = vision_features.reshape(
-                batch_size * num_classes, self.vision_dim, height, width,
+            # Shared F'_v -> one copy per class
+            vision_features = vision_features.unsqueeze(1).expand(
+                -1, num_classes, -1, -1, -1
             )
 
-            if self.vision_guidance is not None:
-                vision = self.vision_guidance(vision)
+        vision = vision_features.reshape(
+            batch_size * num_classes, self.vision_dim, height, width
+        )
 
-        # [B*Nc, H, W, W + C] (C = guidance_dim if projected)
+        # [B*Nc, H, W, W + C]
         x = torch.cat([embedded, vision], dim=1).permute(0, 2, 3, 1)
 
         # [B*Nc, H, W, W]
         x = self.vision_block(x)
 
-        # -------------------------------------------------------------
         # (b) text guidance, one problem per (b, pixel), across classes
-        #
         # [B, Nc, H, W, C] -> [B*H*W, Nc, C]
-        # -------------------------------------------------------------
 
-        x = x.view(
-            batch_size, num_classes, height, width, channels,
-        ).permute(0, 2, 3, 1, 4).reshape(
-            batch_size * height * width, num_classes, channels,
+        x = (
+            x.view(batch_size, num_classes, height, width, channels)
+            .permute(0, 2, 3, 1, 4)
+            .reshape(batch_size * height * width, num_classes, channels)
         )
 
         x = self.language_block(x, text_features)
 
         # [B, Nc, C, H, W]
-        return x.view(
-            batch_size, height, width, num_classes, channels,
-        ).permute(0, 3, 4, 1, 2).contiguous()
+        return (
+            x.view(batch_size, height, width, num_classes, channels)
+            .permute(0, 3, 4, 1, 2)
+            .contiguous()
+        )
