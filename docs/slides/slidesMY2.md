@@ -59,7 +59,7 @@ style: |
 <p class="sub">Reimplementation of <em>Effective SAM Combination for Open-Vocabulary Semantic Segmentation</em><br>(https://arxiv.org/abs/2411.14723)</p>
 
 Jain Tejasvita, Priyanka Srinivas,<br>
-Tirumala Anil Ananya, Satpute Swarangi Sandeep
+Tirumala Ananya Anil, Satpute Swarangi Sandeep
 
 <p class="small">AI6103 Deep Learning &amp; Applications<br>Nanyang Technological University</p>
 
@@ -129,11 +129,10 @@ The task is to assign a category to every pixel using names supplied at inferenc
 
 </div>
 
-## Four ESC blocks. SAM image encoder omitted.
+<span class="chip clip">CLIP image/text</span><span class="arrow">→</span><span class="chip clip">cosine correlation</span><span class="arrow">→</span><span class="chip new">PPG: k-means, ≤5 points + masks / class</span><span class="arrow">→</span><span class="chip sam">SAM two-way blocks</span><span class="arrow">→</span><span class="chip new">VLF: Swin + language attn</span><span class="arrow">→</span><span class="chip new">U-Net decoder</span>
 
-Run 7 uses per-class VLF guidance; the inter-block feature remains a class mean.
-
-<p class="muted">Class-mean fusion adapts the paper's concatenation step and is not generally equivalent.</p>
+<span class="muted">■ blue = pretrained CLIP · ■ orange = pretrained SAM · ■ teal = new layers we built and trained · repeated ×4 with a residual correlation update</span>
+<p class="muted">No SAM image encoder. Run 7 uses per-class SAM guidance in VLF and retains the class mean between blocks. Mean fusion is not generatlly equivalent to the paper's concatenation.</p>
 
 <!--
 TIME: 50 seconds
@@ -313,30 +312,32 @@ Sources: user-supplied qualitative_a150_run7.png and DL_Report (2).pdf, Figure 3
 <!-- _class: title -->
 
 <style scoped>
-h1 { font-size: 40px !important; }
-h2 { color: #9fd3d8; }
-table { font-size: 23px; width: 100%; }
-td { background: #132b42; color: white; padding: 8px 12px; }
+h1 { font-size: 40px !important; margin-bottom: 6px; }
+h2 { color: #9fd3d8; margin-bottom: 18px; }
+table { font-size: 22px; width: 100%; }
+th { background: #0e7f88; color: white; padding: 8px 12px; border-color: #2c4a66; }
+td { background: #132b42; color: white; padding: 9px 12px; border-color: #2c4a66; }
+td:first-child { font-weight: 700; color: #9fd3d8; }
+table + p { margin-top: 18px; }
 </style>
 
-# What the reproduction establishes
+# Conclusion
 
-## Run 7: our strongest scores on four benchmarks
+## Progress toward reproducing ESC-Net, but a substantial gap remains
 
-| Benchmark | Run 7 vs Run 6, sliding-window mIoU points |
-|---|---:|
-| A-150 | +1.17 |
-| PC-459 | +0.15 |
-| PC-59 | +1.78 |
-| PAS-20 | −0.25 |
-| PAS-20b | +0.31 |
+| What we found | Evidence |
+|---|---|
+| Learned skip upsampling helps on all five benchmarks | Run 6 vs Run 5, single pass: +0.20 to +0.83 |
+| Augmentation + per-class SAM features | Run 7 gives our best A-150 (36.21) and PC-59 (61.07) |
+| Other modifications | Mixed effects across benchmarks |
+| Gap to published ESC-Net | 5.6 on A-150 and 8.9 on PC-459 (sliding window) |
 
-Below published ESC-Net. Augmentation and SAM guidance change together.
+We reimplemented ESC-Net's main components and evaluated seven training configurations on five benchmarks, documenting the practical choices involved in connecting CLIP, SAM and the segmentation decoder.
 
-<p class="small">PAS-20 remains strongest with Run 6 single pass. Single-run measurements limit causal conclusions.</p>
+<p class="small">Thank you. Questions?</p>
 
 <!--
 TIME: 30 seconds
-The completed evaluation shows that Run seven achieves our strongest recorded results on four of five benchmarks. Compared with Run six using the same sliding-window inference mode, A-150 improves by 1.17 points, PC-459 by 0.15, PC-59 by 1.78, and PAS-20b by 0.31. PAS-20 decreases by 0.25, with Run six’s single-pass score remaining our strongest there. We still trail published ESC-Net. Because augmentation and per-class SAM guidance change together, these results support their combined configuration rather than either component alone. Thank you.
-Sources: docs/RESULTS.md and final Run 7 sliding-window scores supplied by the user. Chart compares the same inference mode for both runs.
+To conclude: we reimplemented ESC-Net's main components and evaluated seven training configurations on five benchmarks. The results show progress toward reproducing ESC-Net, although a substantial gap to the published performance remains. Learned skip upsampling raised single-pass scores on all five benchmarks over Run 5, by up to 0.83 points. Adding CAT-Seg augmentation and per-class SAM features in Run 7 gave our best A-150 and PC-59 results, while other modifications had mixed effects across benchmarks. Overall, our study documents the practical choices involved in connecting CLIP, SAM and the segmentation decoder. Thank you.
+Source: report Conclusion; docs/RESULTS.md (Run 6 vs Run 5 single pass: +0.83, +0.44, +0.61, +0.20, +0.82).
 -->
