@@ -77,7 +77,9 @@ PAS-20b 79.99 (+0.31). Our best on all benchmarks except PAS-20 (run 6
 single pass, 97.08); the clear gains are A-150 and PC-59, the rest are
 within noise. Remaining gap to ESC-Net (sliding window): 5.6 (A-150),
 8.9 (PC-459), 4.5 (PC-59), 1.9 (PAS-20), 6.3 (PAS-20b); to the
-CAT-Seg ViT-L re-evaluation: 1.6, 5.7, 0.9, 0.6, 2.5. Since both changes are made together, their contributions cannot
+CAT-Seg ViT-L re-evaluation: 1.6, 5.7, 0.9, 0.6, 2.5. Bypassing SAM
+at test time lowers single-pass A-150 to 32.80 (−1.99; see SAM bypass
+below), so run 7 depends on the SAM pathway. Since both changes are made together, their contributions cannot
 be separated. Training: one ~46 h job, 1.99 s/it, 17.1 GB. Logs:
 `logs/run7-vitL14-336px-catsegskips-aug-perclassvlf-batch4/`.
 
@@ -167,12 +169,20 @@ prompts before the SAM blocks, `no_sam` skips the SAM blocks
 | J | 26.12 | 24.71 | 26.20 |
 | L | 26.49 |  | 25.16 |
 | O | 26.35 |  | 26.23 |
+| Run 7 (L/14, FP32) | 34.79 | 33.52 | 32.80 |
 
 Pretrained SAM adds nothing in our model: K (random init) matches I,
 and skipping the SAM blocks in J leaves A-150 unchanged. The paper
 reports +13.4 A-150 from pretrained SAM (Table 2). With per-class
 features (L) the model uses the SAM pathway (−1.3 without it), but L
-is within noise of I.
+is within noise of I. Run 7 (per-class features at L/14) relies on SAM
+most: −1.99 without the SAM blocks and −1.27 with the prompts zeroed,
+spread over many classes (worse / better by > 0.5: 86 / 39 and 87 / 34;
+largest drops: pool table −51 without SAM, stairway −16 without
+prompts). This shows that the
+trained model uses SAM and its prompts, not that pretrained SAM beats a
+model trained without it. Logs: `eval_a150_bypass_no_sam.OU`,
+`eval_a150_bypass_no_prompts.OU` in the run 7 log folder.
 
 ### SAM input scale (`scripts/check_sam_scale.py`)
 
