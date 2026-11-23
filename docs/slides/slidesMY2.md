@@ -58,7 +58,7 @@ style: |
 
 <p class="sub">Reimplementation of <em>Effective SAM Combination for Open-Vocabulary Semantic Segmentation</em><br>(https://arxiv.org/abs/2411.14723)</p>
 
-Jain Tejasvita, Priyanka Srinivas,<br>
+Jain Tejasvita, Priyanka Srinivas,
 Tirumala Ananya Anil, Satpute Swarangi Sandeep
 
 <p class="small">AI6103 Deep Learning &amp; Applications<br>Nanyang Technological University</p>
@@ -180,7 +180,7 @@ td { padding: 6px 10px; }
 .callout { font-size: 18px; }
 </style>
 
-# Seven full training runs, one big step
+# Seven full training runs
 
 ## ViT-L/14 · COCO-Stuff · 80k iterations · batch 4 · 336 px · ~2 days each on NSCC A100
 
@@ -329,12 +329,11 @@ table + p { margin-top: 18px; }
 |---|---|
 | Learned skip upsampling helps on all five benchmarks | Run 6 vs Run 5, single pass: +0.20 to +0.83 |
 | Augmentation + per-class SAM features | Run 7 gives our best A-150 (36.21) and PC-59 (61.07) |
-| Other modifications | Mixed effects across benchmarks |
 | Gap to published ESC-Net | 5.6 on A-150 and 8.9 on PC-459 (sliding window) |
 
 We reimplemented ESC-Net's main components and evaluated seven training configurations on five benchmarks, documenting the practical choices involved in connecting CLIP, SAM and the segmentation decoder.
 
-<p class="small">Thank you. Questions?</p>
+<p class="small">Thank you.</p>
 
 <!--
 TIME: 30 seconds
