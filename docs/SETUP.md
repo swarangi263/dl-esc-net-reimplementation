@@ -373,6 +373,10 @@ available. Always state which one a reported number used.
 For run 1 (ViT-L/14), sliding window was at most about 1 mIoU better than
 single pass on every benchmark.
 
+`BYPASS=no_sam` (SAM blocks skipped, F'_v = F_v) or `BYPASS=no_prompts`
+(PPG prompts zeroed) is a diagnostic: it measures how much a trained
+checkpoint depends on the SAM pathway, without retraining.
+
 ### 6.4 Run
 
 ```bash

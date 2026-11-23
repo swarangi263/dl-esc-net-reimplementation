@@ -261,6 +261,14 @@ def parse_args():
         default=None,
         help="Evaluate the first N images of each benchmark (default: all).",
     )
+    parser.add_argument(
+        "--bypass",
+        type=str,
+        default=None,
+        choices=["no_prompts", "no_sam"],
+        help="Diagnostic: no_prompts zeroes the PPG prompts before the SAM "
+        "blocks; no_sam skips the SAM blocks (F'_v = F_v).",
+    )
     parser.add_argument("--num-workers", type=int, default=4)
 
     return parser.parse_args()
@@ -284,6 +292,7 @@ def main():
 
     model = ESCNet.from_config(config, device="cuda", sam_pretrained=False)
     model.load_state_dict(checkpoint["model"])
+    model.sam_bypass = args.bypass
 
     names = list(BENCHMARKS) if args.benchmark == "all" else [args.benchmark]
 
@@ -293,7 +302,8 @@ def main():
     )
     print(
         f"Inference:  {'sliding window' if args.sliding_window else 'single pass'}, "
-        f"bf16={config['train']['amp_bf16'] and not args.fp32}"
+        f"bf16={config['train']['amp_bf16'] and not args.fp32}, "
+        f"SAM bypass={args.bypass}"
     )
 
     results = {}

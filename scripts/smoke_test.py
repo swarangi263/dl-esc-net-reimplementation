@@ -359,6 +359,17 @@ def test_full(args):
     check(tuple(prediction.shape) == (B, model.image_size, model.image_size),
           "predict(): [B, H_in, W_in]")
 
+    with torch.no_grad():
+        for mode in ("no_prompts", "no_sam"):
+            model.sam_bypass = mode
+            bypassed = model.predict(images, TRAIN_CLASS_NAMES)
+            check(bypassed.shape == prediction.shape,
+                  f"SAM bypass {mode}: predict() runs")
+        model.sam_bypass = None
+        same_pixels = (model.predict(images, TRAIN_CLASS_NAMES)
+                       == prediction).float().mean().item()
+    check(same_pixels > 0.999, "no bypass: prediction unchanged")
+
     print(f"  forward + backward: {time.perf_counter() - start:.1f} s, "
           f"peak memory {torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
 

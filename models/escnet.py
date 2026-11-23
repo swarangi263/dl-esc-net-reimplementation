@@ -237,6 +237,11 @@ class ESCNet(nn.Module):
         self.sam_per_class_vlf = sam_per_class_vlf
         self.grid_size = image_size // patch_size
 
+        # [diagnostic, evaluation only] None, "no_prompts" (PPG prompts
+        # zeroed before the SAM blocks) or "no_sam" (SAM blocks skipped,
+        # F'_v = F_v). Set by evaluate.py --bypass.
+        self.sam_bypass: Optional[str] = None
+
         # SAM checkpoint, read once
 
         sam_state = (
@@ -413,6 +418,13 @@ class ESCNet(nn.Module):
             ppg_out["points"], ppg_out["point_labels"], ppg_out["masks"]
         )
 
+        if self.sam_bypass == "no_prompts":
+            prompts = {
+                **prompts,
+                "sparse": torch.zeros_like(prompts["sparse"]),
+                "dense": torch.zeros_like(prompts["dense"]),
+            }
+
         sam_args = (
             vision_features,
             prompts["sparse"],
@@ -421,7 +433,9 @@ class ESCNet(nn.Module):
         )
 
         # VLF image input: F'_v, or one map per class (per_class_vlf)
-        if self.sam_per_class_vlf:
+        if self.sam_bypass == "no_sam":
+            refined_vision = vlf_vision = vision_features
+        elif self.sam_per_class_vlf:
             refined_vision, vlf_vision = self.sam_blocks[
                 index
             ].forward_per_class(*sam_args)
