@@ -187,7 +187,7 @@ td { padding: 6px 10px; }
 <div class="cols">
 <div>
 
-![](../figures/slides/runs_a150.png)
+![](../figures/slides/runs_a150_final.svg)
 
 </div>
 <div>
@@ -240,12 +240,12 @@ td { padding: 10px 8px; }
 
 <p class="muted">Bold marks our best results. ¹ Released CAT-Seg ViT-L weights, original sliding-window code, on our data.</p>
 
-<div class="callout warn"><b>Evaluation check:</b> released CAT-Seg weights match their paper within 0.11 on 4/5 benchmarks, but <b>PC-59 is 1.1–1.4 low</b>, which points to our label conversion</div>
+<div class="callout warn"><b>Evaluation check:</b> released CAT-Seg weights match their paper within 0.11 on 4/5 benchmarks, but <b>PC-59 is 1.1–1.4 low</b>; possibly our label conversion (unconfirmed)</div>
 
 </div>
 <div>
 
-![](../figures/slides/gap_share.png)
+![](../figures/slides/gap_share_run7.svg)
 
 </div>
 </div>
@@ -260,7 +260,7 @@ Sources: docs/RESULTS.md at 2d30f3b; final Run 7 sliding-window PC-459, PAS-20 a
 
 # Ablations: what helps, and does SAM?
 
-## ViT-B/16 · 20k iterations · one seed (grey band ≈ ±0.5 noise)
+## ViT-B/16 · 20k iterations · one seed (grey band ≈ ±0.5 noise) · plus Run 7 (ViT-L) bypass
 
 <div class="cols">
 <div>
@@ -270,14 +270,14 @@ Sources: docs/RESULTS.md at 2d30f3b; final Run 7 sliding-window PC-459, PAS-20 a
 </div>
 <div>
 
-![](../figures/slides/sam_check.png)
+![](../figures/slides/sam_check_run7.png)
 
 </div>
 </div>
 
 <div class="cols" style="gap: 14px;">
 <div class="callout">Most changes are within noise and benchmark-dependent. <b>P (skip upsampling)</b>: <b>+0.62 A-150</b> over its parent O; at full scale, Run 6 = <b>+0.83</b> over Run 5</div>
-<div class="callout warn">Randomizing SAM blocks + prompt encoder (K): <b>26.08 → 25.99</b> A-150, which does not isolate pretraining. Bypassing SAM at test time only hurts per-class guidance (L, used in <b>Run 7</b>): <b>−1.33</b>.</div>
+<div class="callout warn">Bypassing SAM only hurts per-class guidance: L <b>−1.33</b>, and <b>Run 7 −1.99</b> (34.79 → 32.80).</div>
 </div>
 
 <!--
