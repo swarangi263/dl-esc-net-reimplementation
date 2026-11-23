@@ -187,7 +187,7 @@ td { padding: 6px 10px; }
 <div class="cols">
 <div>
 
-![](../figures/slides/runs_a150_final.svg)
+![h:520](../figures/slides/runs_a150_final.svg)
 
 </div>
 <div>
