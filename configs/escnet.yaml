@@ -1,8 +1,8 @@
-# ESC-Net configuration. Tags: [paper Sec. x] given by the paper,
-# [not in paper] our choice, [CAT-Seg] taken from CAT-Seg.
+# ESC-Net configuration: run 7, our final model (docs/RESULTS.md).
+# Tags: [paper Sec. x] given by the paper, [not in paper] our choice,
+# [CAT-Seg] taken from CAT-Seg.
 
 project:
-  name: "ESC-Net"
   seed: 42
 
 
@@ -11,26 +11,12 @@ project:
 # ============================================================
 
 data:
-  dataset: "coco_stuff164k"
-
-  # Relative to the repo root. Scripts take --data-root instead.
-  root: "data/coco_stuff164k"
-
-  train_images: "images/train2017"
-  train_masks: "annotations/train2017"
-
-  val_images: "images/val2017"
-  val_masks: "annotations/val2017"
-
-  num_classes: 171
-
-  ignore_index: 255
-
   image_size: 336
 
   # [not in paper, CAT-Seg] training augmentation: resize to
-  # crop_size, random crop, colour jitter, flip (datasets/transforms.py).
-  augment: false
+  # crop_size, random crop, colour jitter, flip (datasets/transforms.py;
+  # run 7, false before).
+  augment: true
   crop_size: 384
 
 
@@ -79,13 +65,8 @@ ppg:
 # ============================================================
 
 sam:
-  model_type: "vit_b"
-
   # wget https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
   checkpoint: "checkpoints/sam_vit_b_01ec64.pth"
-
-  embed_dim: 256
-  mask_in_chans: 16
 
   # Mask prompts go to SAM as logits of probabilities clamped to
   # [eps, 1 - eps].
@@ -119,8 +100,7 @@ sam_block:
 
   # [not in paper] the VLF of class n reads its own Conv(F^n_v)
   # instead of the class mean F'_v (ablation L, run 7).
-  per_class_vlf: false
-
+  per_class_vlf: true
 
 
 # ============================================================
@@ -158,7 +138,7 @@ decoder:
 
   # [not in paper] how skips are upsampled: "bilinear" (runs 4, 5) or
   # "catseg", CAT-Seg's learned ConvTranspose2d (ablation P, runs 6, 7).
-  skip_upsample: "bilinear"
+  skip_upsample: "catseg"
 
   # [not in paper] CLIP skip layers, deepest first; null = 2/3 and
   # 1/3 of the depth.
@@ -170,10 +150,7 @@ decoder:
 # ============================================================
 
 optimizer:
-  # [paper Sec. 4.3]
-  type: "AdamW"
-
-  # [paper Sec. 4.3] CLIP, SAM blocks and SAM prompt encoder
+  # [paper Sec. 4.3] AdamW; CLIP, SAM blocks and SAM prompt encoder
   lr_pretrained: 0.000002
 
   # [paper Sec. 4.3] everything else

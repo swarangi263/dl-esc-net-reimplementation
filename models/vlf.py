@@ -545,20 +545,17 @@ class VisionLanguageFusion(nn.Module):
 
         # Classes are independent here: in (b) the keys / values are
         # F_l only. Every chunk therefore gets the FULL F_l, and the
-        # chunked result equals the unchunked one.
+        # chunked result equals the unchunked one. Per-class F'_v is
+        # split with the correlation; a shared F'_v goes to every chunk.
         if per_class_vision:
-            return run_class_chunks(
-                self._fuse,
-                (correlation, vision_features),
-                text_features,
-                chunk_size=self.class_chunk_size,
-                use_checkpoint=self.checkpoint_chunks and self.training,
-            )
+            per_class, shared = (correlation, vision_features), ()
+        else:
+            per_class, shared = correlation, (vision_features,)
 
         return run_class_chunks(
             self._fuse,
-            correlation,
-            vision_features,
+            per_class,
+            *shared,
             text_features,
             chunk_size=self.class_chunk_size,
             use_checkpoint=self.checkpoint_chunks and self.training,

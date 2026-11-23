@@ -390,12 +390,17 @@ for B in a150 pc59 pas20 pas20b pc459; do
   qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16 jobs/evaluate.pbs
 done
 
-# zero-shot benchmarks, sliding window (PC-459 needs a longer walltime)
+# zero-shot benchmarks, sliding window, bf16 as for the reported
+# run 6 and run 7 numbers (PC-459 needs a longer walltime)
 for B in a150 pc59 pas20 pas20b; do
-  qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
+  qsub -v CHECKPOINT=$CKPT,BENCHMARK=$B,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
 done
-qsub -l walltime=10:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=pc459,FP32=1,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
+qsub -l walltime=10:00:00 -v CHECKPOINT=$CKPT,BENCHMARK=pc459,CHUNK=16,SLIDING=1 jobs/evaluate.pbs
 ```
+
+Without `FP32=1`, evaluation uses bf16 if the checkpoint trained with
+it. Our single-pass numbers are FP32; the sliding-window numbers of
+runs 6 and 7 are bf16 (runs 1 and 4: FP32).
 
 Each log ends with one mIoU per benchmark (`Summary (mIoU)`). Benchmarks
 whose data is missing are skipped.
@@ -409,6 +414,7 @@ Measured for run 4 (ViT-L/14@336px) on one A100 40 GB, FP32,
 |---|---|---|---|---|---|
 | Single pass | 16 min | 1.9 h | 19 min | 3 min | 6 min |
 | Sliding window | 53 min | 6.4 h | 61 min | 9 min | 18 min |
+| Sliding window, bf16 (run 7) | 21 min | 2.7 h | 23 min | 4 min | 6 min |
 
 - `jobs/evaluate.pbs` requests 6 h by default. That covers every
   single-pass benchmark and every sliding-window benchmark except

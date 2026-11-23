@@ -41,7 +41,7 @@ from torch.utils.data import Dataset
 
 from datasets.build import build_coco_stuff_dataset
 from datasets.coco_stuff_labels import IGNORE_INDEX, TRAIN_CLASS_NAMES
-from datasets.transforms import build_transform
+from datasets.transforms import ESCNetTransform
 
 META_DIR = Path(__file__).resolve().parent / "meta"
 
@@ -188,7 +188,7 @@ def build_benchmark(name, data_root):
             root / spec["images"],
             root / spec["labels"],
             spec["label_ext"],
-            build_transform(image_size=None, resize_mask=False),
+            ESCNetTransform(image_size=None, resize_mask=False),
         ),
         "class_names": load_class_names(spec["classes"]),
         "ignore_index": spec["ignore_index"],

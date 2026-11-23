@@ -176,6 +176,12 @@ def test_sam(device, corr, ppg_out, sam_checkpoint):
     check(tuple(per_class.shape) == (B, N, C, GRID, GRID) and same(refined, ref),
           "forward_per_class: per-class maps, same F'_v")
 
+    block.class_chunk_size = 1
+    with torch.no_grad():
+        _, per_class_chunked = block.forward_per_class(F_v, *args)
+    check(same(per_class_chunked, per_class),
+          "forward_per_class: class chunks of 1, same maps")
+
 
 # ---------------------------------------------------------------------
 # VLF (paper Sec. 3.5, Fig. 4)

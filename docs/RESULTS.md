@@ -33,8 +33,8 @@ Sliding window (CAT-Seg's protocol, used by both papers) adds about
 remaining gap to ESC-Net is 7.6 (A-150), 9.5 (PC-459) and 6.8 (PC-59).
 
 Run 5 is run 4 with raw (not L2-normalised) F_v into the first SAM
-block and VLF (ablation O; `clip.normalize_vision_input` false, the
-current `configs/escnet.yaml`). It matches run 4: COCO val 47.91 (best
+block and VLF (ablation O; `clip.normalize_vision_input` false, kept
+in all later runs). It matches run 4: COCO val 47.91 (best
 at 80k, flat at 47.6–47.9 from 50k) vs 47.93; single pass vs run 4:
 A-150 +0.09, PC-459 +0.06, PC-59 +0.09, PAS-20 −0.15, PAS-20b −0.82.
 All but PAS-20b are within noise. As at B/16 (O: +0.27 A-150), raw F_v
@@ -64,7 +64,7 @@ re-evaluation: 2.8, 5.8, 2.6. Training: one ~43 h job, 1.88 s/it,
 Run 7 is run 6 with CAT-Seg's training augmentation (`data.augment`:
 shortest edge to 384, random 384 crop, colour jitter, flip, image then
 resized to 336) and per-class SAM features in the VLF (ablation L,
-`sam_block.per_class_vlf`; `configs/run7_final.yaml`). COCO val 47.74
+`sam_block.per_class_vlf`; `configs/escnet.yaml`). COCO val 47.74
 (best at 75k, 47.71 at 80k) vs 48.78 for run 6, so COCO val is lower
 even though the zero-shot scores are higher. Single pass vs run 6: A-150 +0.61, PC-459 +0.36, PC-59 +1.46,
 PAS-20 −0.61, PAS-20b +0.01 (better / worse than run 6 by > 0.5:

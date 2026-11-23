@@ -121,7 +121,7 @@ implementation choice.
 | `optimizer.weight_decay` | **1e-4** | not in paper (CAT-Seg) | Not stated | 1e-4 |
 | `decoder.decoder_dims` | **[128, 64, 32]** | not in paper | Stem width, then one width per stage; small because decoding runs B·Nc times | [128, 64, 32]. Lower to [64, 32, 16] if out of memory. |
 | `decoder.skip_dims` | **[32, 16]** | not in paper | 1×1 projection width of each CLIP skip | [32, 16] |
-| `decoder.skip_upsample` | **bilinear** (`escnet.yaml`), **catseg** (runs 6, 7) | not in paper | See design decision 3 | catseg if run 6 confirms ablation P |
+| `decoder.skip_upsample` | **catseg** (`escnet.yaml`, runs 6, 7), **bilinear** (runs 1–5) | not in paper | See design decision 3 | catseg (run 6 confirmed ablation P) |
 | `decoder.skip_layers` | **null** = auto (2/3, 1/3 depth): ViT-B (8, 4), ViT-L (16, 8) | not in paper | Spread over CLIP's depth; deeper layer to the coarser stage | auto |
 | `esc.class_chunk_size` / `esc.checkpoint_chunks` | **16** / **true** | not in paper | Memory only, same output: with 16 / true, the decoder runs 16 classes per call and recomputes them in the backward pass. Exact because each class is decoded independently. Shared with the SAM and VLF blocks. | 16 / true (ViT-L/14 runs out of memory without chunking; training without checkpointing runs out of memory). `null` (all classes at once) is faster and fits ViT-B/16. |
 | Upsampling stages | 2 (×4 total) | not in paper | Implied by the 2 skip layers | — |

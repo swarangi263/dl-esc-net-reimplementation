@@ -38,6 +38,15 @@ INVALID_POINT_LABEL = -1
 FOREGROUND_POINT_LABEL = 1
 
 
+def as_hw(size: Union[int, Sequence[int]]) -> Tuple[int, int]:
+    """int or (H, W) -> (H, W)."""
+
+    if isinstance(size, int):
+        return (size, size)
+
+    return (int(size[0]), int(size[1]))
+
+
 def _pixel_grid(height: int, width: int, device: torch.device) -> torch.Tensor:
     """(y, x) of every cell of an H x W grid, [H*W, 2]."""
 
@@ -191,15 +200,7 @@ class PseudoPromptGenerator(nn.Module):
         self.alpha = alpha
         self.temperature = temperature
         self.kmeans_iters = kmeans_iters
-        self.image_size = self._as_hw(image_size)
-
-    @staticmethod
-    def _as_hw(size: Union[int, Sequence[int]]) -> Tuple[int, int]:
-
-        if isinstance(size, int):
-            return (size, size)
-
-        return (int(size[0]), int(size[1]))
+        self.image_size = as_hw(image_size)
 
     def probability(self, correlation: torch.Tensor) -> torch.Tensor:
         """
@@ -246,7 +247,7 @@ class PseudoPromptGenerator(nn.Module):
         num_objects = self.num_objects
 
         image_h, image_w = (
-            self.image_size if image_size is None else self._as_hw(image_size)
+            self.image_size if image_size is None else as_hw(image_size)
         )
 
         correlation = correlation.detach().float()

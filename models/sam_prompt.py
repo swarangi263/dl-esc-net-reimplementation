@@ -22,18 +22,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from models.ppg import as_hw
+
 SAM_PROMPT_EMBED_DIM = 256
 SAM_MASK_IN_CHANS = 16
 
 SAM_CHECKPOINT_PREFIX = "prompt_encoder."
-
-
-def _as_hw(size: Union[int, Sequence[int]]) -> Tuple[int, int]:
-
-    if isinstance(size, int):
-        return (size, size)
-
-    return (int(size[0]), int(size[1]))
 
 
 SAMCheckpoint = Union[str, Dict[str, torch.Tensor]]
@@ -78,16 +72,6 @@ def load_sam_submodule_weights(
     return len(sub_state)
 
 
-def load_sam_prompt_encoder_weights(
-    prompt_encoder: nn.Module, checkpoint: SAMCheckpoint
-) -> int:
-    """The "prompt_encoder." part of a SAM checkpoint; returns the count."""
-
-    return load_sam_submodule_weights(
-        prompt_encoder, checkpoint, SAM_CHECKPOINT_PREFIX
-    )
-
-
 class SAMPromptEncoderBridge(nn.Module):
     """
     feature_size    CLIP feature grid (H, W).
@@ -112,8 +96,8 @@ class SAMPromptEncoderBridge(nn.Module):
         # Imported here so `import models` works without segment_anything.
         from segment_anything.modeling import PromptEncoder
 
-        self.feature_size = _as_hw(feature_size)
-        self.image_size = _as_hw(image_size)
+        self.feature_size = as_hw(feature_size)
+        self.image_size = as_hw(image_size)
         self.mask_logit_eps = mask_logit_eps
 
         self.prompt_encoder = PromptEncoder(
@@ -126,8 +110,8 @@ class SAMPromptEncoderBridge(nn.Module):
         self.num_loaded_tensors = 0
 
         if checkpoint is not None:
-            self.num_loaded_tensors = load_sam_prompt_encoder_weights(
-                self.prompt_encoder, checkpoint
+            self.num_loaded_tensors = load_sam_submodule_weights(
+                self.prompt_encoder, checkpoint, SAM_CHECKPOINT_PREFIX
             )
 
     @property

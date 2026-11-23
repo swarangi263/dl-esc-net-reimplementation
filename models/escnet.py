@@ -71,6 +71,36 @@ REMOVED_OPTIONS = {
 }
 
 
+# Config (section, key) -> ESCNet argument.
+CONFIG_KEYS = {
+    ("clip", "backbone"): "clip_model",
+    ("data", "image_size"): "image_size",
+    ("clip", "fine_tune_attention"): "fine_tune_attention",
+    ("clip", "prompt_template"): "clip_prompt_template",
+    ("clip", "normalize_vision_input"): "clip_normalize_vision_input",
+    ("sam", "checkpoint"): "sam_checkpoint",
+    ("sam", "mask_logit_eps"): "mask_logit_eps",
+    ("sam_block", "pretrained"): "sam_pretrained",
+    ("sam_block", "per_class_vlf"): "sam_per_class_vlf",
+    ("esc", "num_blocks"): "num_blocks",
+    ("esc", "class_chunk_size"): "class_chunk_size",
+    ("esc", "checkpoint_chunks"): "checkpoint_chunks",
+    ("ppg", "num_objects"): "num_objects",
+    ("ppg", "alpha"): "ppg_alpha",
+    ("ppg", "temperature"): "ppg_temperature",
+    ("ppg", "kmeans_iters"): "ppg_kmeans_iters",
+    ("vlf", "dim"): "vlf_dim",
+    ("vlf", "window_size"): "vlf_window_size",
+    ("vlf", "head_dim"): "vlf_head_dim",
+    ("vlf", "mlp_ratio"): "vlf_mlp_ratio",
+    ("vlf", "shift_every_other_block"): "vlf_shift_every_other_block",
+    ("decoder", "decoder_dims"): "decoder_dims",
+    ("decoder", "skip_dims"): "skip_dims",
+    ("decoder", "skip_upsample"): "decoder_skip_upsample",
+    ("decoder", "skip_layers"): "skip_layers",
+}
+
+
 def check_removed_options(config: Dict) -> None:
     for (section, key), supported in REMOVED_OPTIONS.items():
         value = config.get(section, {}).get(key, supported)
@@ -195,9 +225,6 @@ class ESCNet(nn.Module):
         # input use it. None = CLIP width.
         vlf_dim = dim if vlf_dim is None else vlf_dim
 
-        self.dim = dim
-        self.vlf_dim = vlf_dim
-
         # [not in paper] True: the L2-normalised F_v goes to the first
         # SAM block and the VLF (run 4). False: the raw F_v (after
         # ln_post + projection, CAT-Seg's appearance guidance; runs
@@ -311,49 +338,13 @@ class ESCNet(nn.Module):
 
         check_removed_options(config)
 
-        ppg = config.get("ppg", {})
-        sam = config.get("sam", {})
-        sam_block = config.get("sam_block", {})
-        vlf = config.get("vlf", {})
-        decoder = config.get("decoder", {})
-
-        kwargs = dict(
-            clip_model=config["clip"]["backbone"],
-            image_size=config["data"]["image_size"],
-            fine_tune_attention=config["clip"].get(
-                "fine_tune_attention", True
-            ),
-            clip_prompt_template=config["clip"].get(
-                "prompt_template", DEFAULT_PROMPT_TEMPLATE
-            ),
-            clip_normalize_vision_input=config["clip"].get(
-                "normalize_vision_input", True
-            ),
-            sam_checkpoint=sam.get("checkpoint"),
-            sam_pretrained=sam_block.get("pretrained", True),
-            sam_per_class_vlf=sam_block.get("per_class_vlf", False),
-            num_blocks=config["esc"]["num_blocks"],
-            class_chunk_size=config["esc"].get("class_chunk_size", 16),
-            checkpoint_chunks=config["esc"].get("checkpoint_chunks", False),
-            num_objects=ppg.get("num_objects", 5),
-            ppg_alpha=ppg.get("alpha", 0.5),
-            ppg_temperature=ppg.get("temperature", 0.01),
-            ppg_kmeans_iters=ppg.get("kmeans_iters", 10),
-            mask_logit_eps=sam.get("mask_logit_eps", 1e-4),
-            vlf_dim=vlf.get("dim"),
-            vlf_window_size=vlf.get("window_size", DEFAULT_WINDOW_SIZE),
-            vlf_head_dim=vlf.get("head_dim", DEFAULT_HEAD_DIM),
-            vlf_mlp_ratio=vlf.get("mlp_ratio", DEFAULT_MLP_RATIO),
-            vlf_shift_every_other_block=vlf.get(
-                "shift_every_other_block", True
-            ),
-            decoder_dims=tuple(
-                decoder.get("decoder_dims", DEFAULT_DECODER_DIMS)
-            ),
-            skip_dims=tuple(decoder.get("skip_dims", DEFAULT_SKIP_DIMS)),
-            decoder_skip_upsample=decoder.get("skip_upsample", "bilinear"),
-            skip_layers=decoder.get("skip_layers"),
-        )
+        # Keys missing from a config (older runs) keep the __init__
+        # defaults.
+        kwargs = {
+            argument: config[section][key]
+            for (section, key), argument in CONFIG_KEYS.items()
+            if key in config.get(section, {})
+        }
 
         kwargs.update(overrides)
 
@@ -422,34 +413,20 @@ class ESCNet(nn.Module):
             ppg_out["points"], ppg_out["point_labels"], ppg_out["masks"]
         )
 
-        # VLF image input: F'_v, or one map per class (per_class_vlf)
-        vlf_vision = None
+        sam_args = (
+            vision_features,
+            prompts["sparse"],
+            prompts["dense"],
+            prompts["dense_pe"],
+        )
 
+        # VLF image input: F'_v, or one map per class (per_class_vlf)
         if self.sam_per_class_vlf:
             refined_vision, vlf_vision = self.sam_blocks[
                 index
-            ].forward_per_class(
-                vision_features,
-                prompts["sparse"],
-                prompts["dense"],
-                prompts["dense_pe"],
-            )
+            ].forward_per_class(*sam_args)
         else:
-            refined_vision = self.sam_blocks[index](
-                vision_features,
-                prompts["sparse"],
-                prompts["dense"],
-                prompts["dense_pe"],
-            )
-
-        if vlf_vision is None:
-            vlf_vision = refined_vision
-
-        out = {
-            "ppg": ppg_out,
-            "prompts": prompts,
-            "vision_features": refined_vision,
-        }
+            refined_vision = vlf_vision = self.sam_blocks[index](*sam_args)
 
         embedding = self.vlf_blocks[index](
             correlation, vlf_vision, text_features
@@ -469,10 +446,13 @@ class ESCNet(nn.Module):
 
             next_correlation = correlation + delta
 
-        out["correlation_embedding"] = embedding
-        out["next_correlation"] = next_correlation
-
-        return out
+        return {
+            "ppg": ppg_out,
+            "prompts": prompts,
+            "vision_features": refined_vision,
+            "correlation_embedding": embedding,
+            "next_correlation": next_correlation,
+        }
 
     # Forward
 
@@ -492,7 +472,6 @@ class ESCNet(nn.Module):
         -------
         dict
             logits        [B, Nc, 4H, 4W] mask logits (decoder output)
-            correlations  list of the N C_v&l maps fed to each block
 
         Per-block intermediates (prompts, C'_v&l) are not kept, so they
         do not stay in memory at eval time; use esc_block to inspect
@@ -505,13 +484,9 @@ class ESCNet(nn.Module):
         F_l = encoded["text_features"]
         C_vl = encoded["correlation"]
 
-        correlations: List[torch.Tensor] = []
-
         embedding = None
 
         for index in range(self.num_blocks):
-
-            correlations.append(C_vl)
 
             out = self.esc_block(index, F_v, C_vl, F_l)
 
@@ -523,7 +498,7 @@ class ESCNet(nn.Module):
 
         logits = self.decoder(embedding, encoded["skips"])
 
-        return {"logits": logits, "correlations": correlations}
+        return {"logits": logits}
 
     @torch.no_grad()
     def predict(

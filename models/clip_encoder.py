@@ -9,13 +9,13 @@ OpenAI's CLIP implementation.
 only (dense CLIP) and only the attention Q/V weights are fine-tuned.
 """
 
+import math
 from typing import List, Sequence
 
 import clip
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import math
 
 # Prompt as in the paper's Fig. 2 ("A photo of a {person}").
 DEFAULT_PROMPT_TEMPLATE = "A photo of a {}"
@@ -309,12 +309,13 @@ class ESCNetCLIPEncoder(nn.Module):
     def encode_image_multilevel(
         self,
         images: torch.Tensor,
-        intermediate_layers: Sequence[int],
+        intermediate_layers: Sequence[int] = (),
         normalize: bool = True,
     ):
         """
-        F_v [B, C, Hf, Wf] and one [B, width, Hf, Wf] map per requested
-        layer (width 768 for ViT-B/16, 1024 for ViT-L/14).
+        F_v [B, C, Hf, Wf] (ViT-B/16 at 336: [B, 512, 21, 21]) and one
+        [B, width, Hf, Wf] map per requested layer (width 768 for
+        ViT-B/16, 1024 for ViT-L/14).
         """
 
         dense_features, intermediates = self._encode_image_tokens(
@@ -355,42 +356,6 @@ class ESCNetCLIPEncoder(nn.Module):
     def embed_dim(self) -> int:
         return self.model.visual.output_dim
 
-    def encode_image_spatial(
-        self, images: torch.Tensor, normalize: bool = True
-    ) -> torch.Tensor:
-        """
-        F_v only, [B, C, Hf, Wf] (ViT-B/16 at 336: [B, 512, 21, 21]).
-        """
-
-        dense_features, _ = self._encode_image_tokens(
-            images, normalize=normalize
-        )
-
-        patch_features = dense_features[:, 1:, :]
-
-        batch_size = images.shape[0]
-
-        patch_size = self.model.visual.conv1.kernel_size[0]
-
-        grid_h = images.shape[-2] // patch_size
-
-        grid_w = images.shape[-1] // patch_size
-
-        expected_tokens = grid_h * grid_w
-
-        if patch_features.shape[1] != expected_tokens:
-            raise RuntimeError(
-                "Unexpected number of CLIP patch tokens. "
-                f"Expected {expected_tokens}, "
-                f"got {patch_features.shape[1]}."
-            )
-
-        patch_features = patch_features.reshape(batch_size, grid_h, grid_w, -1)
-
-        F_v = patch_features.permute(0, 3, 1, 2).contiguous()
-
-        return F_v
-
     # Trainability
 
     def freeze_all(self):
@@ -411,11 +376,11 @@ class ESCNetCLIPEncoder(nn.Module):
 
         self.freeze_all()
 
-        trainable_names = []
+        num_trainable = 0
 
         # in_proj_weight = [Q; K; V], shape [3 * D, D]. The K rows get
         # a zero gradient, so Adam never moves them.
-        for module_name, module in self.model.named_modules():
+        for module in self.model.modules():
 
             if not isinstance(module, nn.MultiheadAttention):
                 continue
@@ -429,9 +394,9 @@ class ESCNetCLIPEncoder(nn.Module):
             weight.requires_grad = True
             weight.register_hook(lambda grad, mask=mask: grad * mask)
 
-            trainable_names.append(f"{module_name}.in_proj_weight [Q, V]")
+            num_trainable += 1
 
-        if len(trainable_names) == 0:
+        if num_trainable == 0:
             raise RuntimeError(
                 "No parameters were enabled for CAT-Seg-style "
                 "CLIP fine-tuning."

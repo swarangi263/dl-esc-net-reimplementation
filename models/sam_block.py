@@ -41,7 +41,7 @@ first-layer PE).
       test). Classes are processed in chunks of class_chunk_size and
       the class mean is a running sum over chunks divided by Nc (not
       a mean of chunk means, which would over-weight a smaller last
-      chunk). With checkpoint_chunks, each chunk is recomputed in the
+      chunk; models/chunking.py). With checkpoint_chunks, each chunk is recomputed in the
       backward pass instead of keeping its activations (training
       only). Neither option changes the result.
 
@@ -55,8 +55,8 @@ from typing import Optional
 
 import torch
 import torch.nn as nn
-from torch.utils.checkpoint import checkpoint as checkpoint_activations
 
+from models.chunking import run_class_chunks
 from models.sam_prompt import (
     SAMCheckpoint,
     SAM_PROMPT_EMBED_DIM,
@@ -112,7 +112,6 @@ class SAMBlock(nn.Module):
 
         self.vision_dim = vision_dim
         self.embed_dim = embed_dim
-        self.sam_layer_index = sam_layer_index
         self.class_chunk_size = class_chunk_size
         self.checkpoint_chunks = checkpoint_chunks
 
@@ -218,17 +217,17 @@ class SAMBlock(nn.Module):
 
     def _refine_chunk(
         self,
-        image: torch.Tensor,
         sparse_prompts: torch.Tensor,
         dense_prompts: torch.Tensor,
+        image: torch.Tensor,
         dense_pe: torch.Tensor,
     ) -> torch.Tensor:
         """
         (F^n_v)' = BCA(SA(P^n), F_v) for the classes of one chunk.
 
-        image          [B, 256, H, W]   projected F_v
         sparse_prompts [B, n, T, 256]
         dense_prompts  [B, n, 256, H, W]
+        image          [B, 256, H, W]   projected F_v
         dense_pe       [1, 256, H, W]
 
         returns        [B, n, 256, H, W]
@@ -271,24 +270,66 @@ class SAMBlock(nn.Module):
             batch_size, num_classes, height, width, embed_dim
         ).permute(0, 1, 4, 2, 3)
 
-    def _refine_chunk_sum(self, *args) -> torch.Tensor:
-        """
-        Class sum of one chunk, [B, 256, H, W]. Checkpointed as a whole
-        so the per-class maps of the chunk are not stored.
-        """
+    def _chunk_sum(self, *args) -> torch.Tensor:
+        """Class sum of one chunk, [B, 1, 256, H, W]."""
 
-        return self._refine_chunk(*args).sum(dim=1)
+        return self._refine_chunk(*args).sum(dim=1, keepdim=True)
 
-    def _refine_chunk_fused(self, *args) -> torch.Tensor:
+    def _chunk_fused(self, *args) -> torch.Tensor:
         """Conv(F^n_v) for the classes of one chunk, [B, n, C, H, W]."""
 
         maps = self._refine_chunk(*args)
 
-        batch_size, num_classes = maps.shape[:2]
-
         fused = self.fuse(maps.flatten(0, 1))
 
-        return fused.view(batch_size, num_classes, *fused.shape[1:])
+        return fused.view(*maps.shape[:2], *fused.shape[1:])
+
+    def _run_chunks(self, fn, vision_features, sparse_prompts,
+                    dense_prompts, dense_pe) -> torch.Tensor:
+
+        self._validate(
+            vision_features, sparse_prompts, dense_prompts, dense_pe
+        )
+
+        # [B, C, H, W] -> [B, 256, H, W], once for all classes
+        image = self.proj_in(vision_features)
+
+        return run_class_chunks(
+            fn,
+            (sparse_prompts, dense_prompts),
+            image,
+            dense_pe,
+            chunk_size=self.class_chunk_size,
+            use_checkpoint=self.checkpoint_chunks and self.training,
+        )
+
+    def forward(
+        self,
+        vision_features: torch.Tensor,
+        sparse_prompts: torch.Tensor,
+        dense_prompts: torch.Tensor,
+        dense_pe: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        vision_features  F_v [B, C, H, W]
+        sparse_prompts   P_sparse [B, Nc, T, 256] (T = N_o + 1)
+        dense_prompts    P_dense [B, Nc, 256, H, W]
+        dense_pe         [1, 256, H, W] positional encoding of the grid
+
+        Returns F'_v [B, C, H, W].
+        """
+
+        class_sum = self._run_chunks(
+            self._chunk_sum,
+            vision_features,
+            sparse_prompts,
+            dense_prompts,
+            dense_pe,
+        ).sum(dim=1)
+
+        # Eq. (2): Conv([F^1; ...; F^Nc]) with tied weights, applied
+        # to the class mean so the scale is independent of Nc.
+        return self.fuse(class_sum / sparse_prompts.shape[1])
 
     def forward_per_class(
         self,
@@ -303,120 +344,12 @@ class SAMBlock(nn.Module):
         class, [B, Nc, C, H, W].
         """
 
-        self._validate(
-            vision_features, sparse_prompts, dense_prompts, dense_pe
+        per_class = self._run_chunks(
+            self._chunk_fused,
+            vision_features,
+            sparse_prompts,
+            dense_prompts,
+            dense_pe,
         )
-
-        num_classes = sparse_prompts.shape[1]
-
-        chunk_size = self.class_chunk_size or num_classes
-
-        use_checkpoint = (
-            self.checkpoint_chunks
-            and self.training
-            and torch.is_grad_enabled()
-        )
-
-        image = self.proj_in(vision_features)
-
-        chunks = []
-
-        for start in range(0, num_classes, chunk_size):
-
-            chunk = slice(start, start + chunk_size)
-
-            args = (
-                image,
-                sparse_prompts[:, chunk],
-                dense_prompts[:, chunk],
-                dense_pe,
-            )
-
-            if use_checkpoint:
-                chunks.append(
-                    checkpoint_activations(
-                        self._refine_chunk_fused, *args, use_reentrant=False
-                    )
-                )
-            else:
-                chunks.append(self._refine_chunk_fused(*args))
-
-        per_class = torch.cat(chunks, dim=1)
 
         return per_class.mean(dim=1), per_class
-
-    def forward(
-        self,
-        vision_features: torch.Tensor,
-        sparse_prompts: torch.Tensor,
-        dense_prompts: torch.Tensor,
-        dense_pe: torch.Tensor,
-        return_per_class: bool = False,
-    ):
-        """
-        vision_features  F_v [B, C, H, W]
-        sparse_prompts   P_sparse [B, Nc, T, 256] (T = N_o + 1)
-        dense_prompts    P_dense [B, Nc, 256, H, W]
-        dense_pe         [1, 256, H, W] positional encoding of the grid
-
-        Returns F'_v [B, C, H, W]; with return_per_class also (F^n_v)'
-        [B, Nc, 256, H, W] (all classes in memory: for inspection only).
-        """
-
-        self._validate(
-            vision_features, sparse_prompts, dense_prompts, dense_pe
-        )
-
-        num_classes = sparse_prompts.shape[1]
-
-        chunk_size = self.class_chunk_size or num_classes
-
-        use_checkpoint = (
-            self.checkpoint_chunks
-            and self.training
-            and torch.is_grad_enabled()
-            and not return_per_class
-        )
-
-        # [B, C, H, W] -> [B, 256, H, W], once for all classes
-        image = self.proj_in(vision_features)
-
-        class_sum = None
-        per_class_chunks = []
-
-        for start in range(0, num_classes, chunk_size):
-
-            chunk = slice(start, start + chunk_size)
-
-            args = (
-                image,
-                sparse_prompts[:, chunk],
-                dense_prompts[:, chunk],
-                dense_pe,
-            )
-
-            if return_per_class:
-                maps = self._refine_chunk(*args)
-                per_class_chunks.append(maps)
-                chunk_sum = maps.sum(dim=1)
-
-            elif use_checkpoint:
-                chunk_sum = checkpoint_activations(
-                    self._refine_chunk_sum, *args, use_reentrant=False
-                )
-
-            else:
-                chunk_sum = self._refine_chunk_sum(*args)
-
-            class_sum = (
-                chunk_sum if class_sum is None else class_sum + chunk_sum
-            )
-
-        # Eq. (2): Conv([F^1; ...; F^Nc]) with tied weights, applied
-        # to the class mean so the scale is independent of Nc.
-        refined = self.fuse(class_sum / num_classes)
-
-        if return_per_class:
-            return refined, torch.cat(per_class_chunks, dim=1)
-
-        return refined

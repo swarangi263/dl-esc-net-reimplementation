@@ -12,7 +12,7 @@
 # before a long training job. MODEL / CONFIG override the backbone and
 # config, e.g.:
 #   qsub jobs/smoke_test.pbs
-#   qsub -v MODEL=ViT-L/14@336px,CONFIG=configs/run7_final.yaml jobs/smoke_test.pbs
+#   qsub -v MODEL=ViT-L/14@336px jobs/smoke_test.pbs
 
 set -euo pipefail
 

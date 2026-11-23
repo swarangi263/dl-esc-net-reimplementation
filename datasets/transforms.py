@@ -79,13 +79,11 @@ class ESCNetTransform:
     def __init__(
         self,
         image_size: int = 336,
-        normalize: bool = True,
         resize_mask: bool = True,
         augment: bool = False,
         crop_size: int = 384,
     ):
         self.image_size = image_size
-        self.normalize = normalize
         self.resize_mask = resize_mask
         self.augment = augment
         self.crop_size = crop_size
@@ -143,8 +141,7 @@ class ESCNetTransform:
         if self.augment:
             image = color_aug_ssd(image)
 
-        if self.normalize:
-            image = TF.normalize(image, mean=CLIP_MEAN, std=CLIP_STD)
+        image = TF.normalize(image, mean=CLIP_MEAN, std=CLIP_STD)
 
         mask = np.asarray(mask)
 
@@ -158,18 +155,3 @@ class ESCNetTransform:
 
         return image, mask
 
-
-def build_transform(
-    image_size: int = 336,
-    normalize: bool = True,
-    resize_mask: bool = True,
-    augment: bool = False,
-    crop_size: int = 384,
-):
-    return ESCNetTransform(
-        image_size=image_size,
-        normalize=normalize,
-        resize_mask=resize_mask,
-        augment=augment,
-        crop_size=crop_size,
-    )

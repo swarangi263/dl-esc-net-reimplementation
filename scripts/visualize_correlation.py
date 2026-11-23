@@ -315,12 +315,7 @@ def main():
 
     with torch.no_grad():
 
-        F_v = (
-            encoder.encode_image_spatial(
-                image_gpu,
-                normalize=True,
-            )
-        )
+        F_v, _ = encoder.encode_image_multilevel(image_gpu)
 
         F_l = encoder.encode_text(
             TRAIN_CLASS_NAMES,

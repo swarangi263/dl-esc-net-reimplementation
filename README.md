@@ -44,8 +44,8 @@ names ──► CLIP text encoder ─── F_l ─┘                          
 ## Project Layout
 
 ```text
-configs/escnet.yaml   all settings, each marked [paper], [not in paper] or [CAT-Seg] (run 5)
-configs/run*.yaml     the run 6 and run 7 configs (escnet.yaml + their changes)
+configs/escnet.yaml   all settings of run 7 (final model), each marked [paper], [not in paper] or [CAT-Seg]
+configs/run6_*.yaml   the run 6 config
 models/               ESC-Net components (see table above)
 datasets/             COCO-Stuff and zero-shot benchmark loaders; class lists in datasets/meta/
 scripts/              smoke test, visualisations, diagnostics, eval data preparation
@@ -76,10 +76,11 @@ evaluate.
 
 ## Results
 
-Our best model (run 6, ViT-L/14@336px with CAT-Seg skip upsampling,
-`configs/run6_catseg_skips.yaml`, sliding window) reaches 35.0 mIoU on
-A-150, 18.0 on PC-459, 59.3 on PC-59, 96.7 on PAS-20 and 79.7 on
-PAS-20b, against 41.8 / 27.0 / 65.6 / 98.3 / 86.3 in the paper.
+Our best model (run 7, ViT-L/14@336px with CAT-Seg skip upsampling,
+training augmentation and per-class SAM features in the VLF,
+`configs/escnet.yaml`, sliding window) reaches 36.2 mIoU on A-150,
+18.1 on PC-459, 61.1 on PC-59, 96.4 on PAS-20 and 80.0 on PAS-20b,
+against 41.8 / 27.0 / 65.6 / 98.3 / 86.3 in the paper.
 CAT-Seg's released ViT-L weights, evaluated on our data, reach 37.8 /
 23.8 / 61.9 / 97.0 / 82.5. Runs, ablations and analysis are in
 [`docs/RESULTS.md`](docs/RESULTS.md).
@@ -99,6 +100,7 @@ CAT-Seg's released ViT-L weights, evaluated on our data, reach 37.8 /
 | Weight decay | 1e-4 | not in paper (CAT-Seg) |
 | Gradient clipping | L2 norm of all gradients ≤ 0.01 | not in paper (CAT-Seg) |
 | Iterations / batch size | 80,000 / 4 | not in paper (CAT-Seg) |
+| Augmentation | shortest edge 384, random 384 crop, colour jitter, flip | not in paper (CAT-Seg) |
 | Learning-rate schedule | cosine decay to 0 | not in paper (CAT-Seg) |
 | Loss | per-pixel binary cross-entropy over the classes, label 255 ignored | not in paper (CAT-Seg) |
 | Mixed precision | bf16 (`train.amp_bf16: true`) | not in paper |

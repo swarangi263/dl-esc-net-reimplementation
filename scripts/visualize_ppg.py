@@ -190,9 +190,8 @@ def main():
 
     with torch.no_grad():
 
-        F_v = encoder.encode_image_spatial(
-            image.unsqueeze(0).to(device),
-            normalize=True,
+        F_v, _ = encoder.encode_image_multilevel(
+            image.unsqueeze(0).to(device)
         )
 
         F_l = encoder.encode_text(

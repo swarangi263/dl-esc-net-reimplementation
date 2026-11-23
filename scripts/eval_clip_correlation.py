@@ -47,7 +47,7 @@ class CorrelationOnly(nn.Module):
                 class_names, normalize=True,
             )
 
-        F_v = self.clip_encoder.encode_image_spatial(images, normalize=True)
+        F_v, _ = self.clip_encoder.encode_image_multilevel(images)
         correlation = self.correlation(F_v, self.text_cache[key])
 
         return F.interpolate(

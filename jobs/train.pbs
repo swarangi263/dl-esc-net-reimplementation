@@ -7,8 +7,8 @@
 #PBS -o logs/
 #PBS -k oed
 
-# Short test run by default (ViT-B/16, 500 iterations).
-# Full run, e.g.:
+# Short test run by default (ViT-B/16, 500 iterations). MODEL overrides
+# clip.backbone, so set it for a full run, e.g. (run 7):
 #   qsub -q glong -l walltime=80:00:00 \
 #        -v MODEL=ViT-L/14@336px,ITERATIONS=80000,CONFIG=configs/escnet.yaml,OUTPUT_DIR=runs/vitl14 jobs/train.pbs
 # Resubmit the same command to resume from OUTPUT_DIR/last.pth.

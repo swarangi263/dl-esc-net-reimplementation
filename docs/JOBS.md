@@ -28,7 +28,7 @@ training job:
 
 ```bash
 qsub jobs/smoke_test.pbs                                    # ViT-B/16, configs/escnet.yaml
-qsub -v MODEL=ViT-L/14@336px,CONFIG=configs/run7_final.yaml jobs/smoke_test.pbs
+qsub -v MODEL=ViT-L/14@336px jobs/smoke_test.pbs            # run 7 as trained
 ```
 
 Interactively, from the project root:
@@ -144,13 +144,14 @@ qsub -q glong -l walltime=80:00:00 \
      jobs/train.pbs
 ```
 
-`CONFIG` selects the config: `configs/escnet.yaml` (run 5),
-`configs/run6_catseg_skips.yaml` or `configs/run7_final.yaml` (see
-[`RESULTS.md`](RESULTS.md)).
+`CONFIG` selects the config: `configs/escnet.yaml` (run 7, the final
+model) or `configs/run6_catseg_skips.yaml` (run 6; see
+[`RESULTS.md`](RESULTS.md)). `MODEL` overrides `clip.backbone` and
+defaults to ViT-B/16 (the short test run), so always set it for a full
+run.
 
-- **Time:** ViT-L/14@336px, 80k iterations, batch 4 takes about 45 h on
-  one A100 40 GB (1.9 s/it; run 7 with augmentation and per-class VLF
-  about 2.1 s/it).
+- **Time:** ViT-L/14@336px, 80k iterations, batch 4 takes about 46 h on
+  one A100 40 GB (run 7: 1.99 s/it, 17.1 GB; run 6: 1.88 s/it).
 - **Walltime:** if the job is stopped by its time limit, submit the
   **same command** again. It resumes from `<OUTPUT_DIR>/last.pth`
   (at most 2,000 iterations are repeated).

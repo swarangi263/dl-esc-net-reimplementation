@@ -3,7 +3,6 @@
 # ============================================================
 
 project:
-  name: "ESC-Net"
   seed: 42
 
 
@@ -12,21 +11,6 @@ project:
 # ============================================================
 
 data:
-  dataset: "coco_stuff164k"
-
-  # Relative to the repo root. Scripts take --data-root instead.
-  root: "data/coco_stuff164k"
-
-  train_images: "images/train2017"
-  train_masks: "annotations/train2017"
-
-  val_images: "images/val2017"
-  val_masks: "annotations/val2017"
-
-  num_classes: 171
-
-  ignore_index: 255
-
   image_size: 336
 
 
@@ -75,13 +59,8 @@ ppg:
 # ============================================================
 
 sam:
-  model_type: "vit_b"
-
   # wget https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth
   checkpoint: "checkpoints/sam_vit_b_01ec64.pth"
-
-  embed_dim: 256
-  mask_in_chans: 16
 
   # Mask prompts go to SAM as logits of probabilities clamped to
   # [eps, 1 - eps].
@@ -167,10 +146,7 @@ decoder:
 # ============================================================
 
 optimizer:
-  # [paper Sec. 4.3]
-  type: "AdamW"
-
-  # [paper Sec. 4.3] CLIP, SAM blocks and SAM prompt encoder
+  # [paper Sec. 4.3] AdamW; CLIP, SAM blocks and SAM prompt encoder
   lr_pretrained: 0.000002
 
   # [paper Sec. 4.3] everything else

@@ -6,7 +6,7 @@ COCO-Stuff datasets and loaders: images [B, 3, 336, 336], masks
 from torch.utils.data import DataLoader
 
 from datasets.coco_stuff import COCOStuffDataset
-from datasets.transforms import build_transform
+from datasets.transforms import ESCNetTransform
 
 
 def build_coco_stuff_dataset(
@@ -22,23 +22,16 @@ def build_coco_stuff_dataset(
     (batch size 1). augment: CAT-Seg training augmentation.
     """
 
-    transform = build_transform(
-        image_size=image_size,
-        normalize=True,
-        resize_mask=resize_mask,
-        augment=augment,
-        crop_size=crop_size,
-    )
-
-    dataset = COCOStuffDataset(
+    return COCOStuffDataset(
         image_dir=image_dir,
         mask_dir=mask_dir,
-        transform=transform,
-        verify_files=True,
-        remap_labels=True,
+        transform=ESCNetTransform(
+            image_size=image_size,
+            resize_mask=resize_mask,
+            augment=augment,
+            crop_size=crop_size,
+        ),
     )
-
-    return dataset
 
 
 def build_dataloader(

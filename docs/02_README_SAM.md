@@ -78,7 +78,7 @@ For every image b and class n (B·Nc pairs, batched in chunks of
 - **Pretrained or random.** `sam_block.pretrained: false` builds the
   "rand init" ablation of Table 2 (b) (our ablation K).
 - **Per-class features for the VLF.** With `sam_block.per_class_vlf:
-  true` (ablation L, run 7), `forward_per_class` also returns
+  true` (ablation L, run 7, `escnet.yaml`), `forward_per_class` also returns
   Conv((F^n_v)′) for every class, so the VLF of class n reads its own
   prompted map instead of the class mean. F′_v passed to the next
   block is unchanged.
