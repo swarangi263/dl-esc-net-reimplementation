@@ -144,9 +144,9 @@ qsub -q glong -l walltime=80:00:00 \
      jobs/train.pbs
 ```
 
-`CONFIG` selects the config: `configs/escnet.yaml` (run 7, the final
-model) or `configs/run6_catseg_skips.yaml` (run 6; see
-[`RESULTS.md`](RESULTS.md)). `MODEL` overrides `clip.backbone` and
+`CONFIG` selects the config: `configs/escnet.yaml` is run 7, the final
+model. For run 6, copy it and set `data.augment: false` and
+`sam_block.per_class_vlf: false` (see [`RESULTS.md`](RESULTS.md)). `MODEL` overrides `clip.backbone` and
 defaults to ViT-B/16 (the short test run), so always set it for a full
 run.
 

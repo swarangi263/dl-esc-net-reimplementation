@@ -45,7 +45,6 @@ names ──► CLIP text encoder ─── F_l ─┘                          
 
 ```text
 configs/escnet.yaml   all settings of run 7 (final model), each marked [paper], [not in paper] or [CAT-Seg]
-configs/run6_*.yaml   the run 6 config
 models/               ESC-Net components (see table above)
 datasets/             COCO-Stuff and zero-shot benchmark loaders; class lists in datasets/meta/
 scripts/              smoke test, visualisations, diagnostics, eval data preparation

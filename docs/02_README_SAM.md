@@ -101,12 +101,11 @@ checks this.
   of memory on a 40 GB A100 without it): in training,
   each chunk is recomputed during the backward pass instead of keeping
   its activations. This costs extra compute for less memory. It is
-  off automatically in eval mode and under `torch.no_grad()`, and
-  when `return_per_class=True`.
+  off automatically in eval mode and under `torch.no_grad()`.
 
-`return_per_class=True` still returns all per-class maps
-`[B, Nc, 256, H, W]`. It holds every class at once, so use it for
-inspection or visualization, not in training.
+`forward_per_class` uses the same chunking and checkpointing, but it
+returns all per-class maps `[B, Nc, 256, H, W]` at once, so its output
+needs Nc times the memory of `forward`'s.
 
 ### Input checks
 

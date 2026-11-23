@@ -45,7 +45,8 @@ window. Training: one 43 h job,
 
 Run 6 is run 5 with CAT-Seg's skip upsampling in the decoder (ablation
 P; `decoder.skip_upsample` "catseg": learned ConvTranspose2d x2 / x4
-instead of 1x1 conv + bilinear resize; `configs/run6_catseg_skips.yaml`).
+instead of 1x1 conv + bilinear resize; `configs/escnet.yaml` with
+`data.augment: false` and `sam_block.per_class_vlf: false`).
 It was our best run before run 7: COCO val 48.78 (best at 75k, 48.75 at 80k) vs
 47.91 for run 5. Single pass vs run 5: A-150 +0.83, PC-459 +0.44,
 PC-59 +0.61, PAS-20 +0.20, PAS-20b +0.82. Sliding window vs run 4
@@ -93,8 +94,8 @@ comes from the dense last layer and/or `vlf.dim` 384.
 
 ## CAT-Seg baseline (re-evaluation)
 
-CAT-Seg's released ViT-B (`model_base.pth`, `configs/vitb_384.yaml`)
-and ViT-L (`model_large.pth`, `configs/vitl_336.yaml`) weights,
+CAT-Seg's released ViT-B (`model_base.pth`, CAT-Seg's `configs/vitb_384.yaml`)
+and ViT-L (`model_large.pth`, CAT-Seg's `configs/vitl_336.yaml`) weights,
 evaluated with CAT-Seg's own code (detectron2, sliding window, 4 GPUs)
 on our benchmark data (`data/eval`). Logs: `logs/catseg-baseline/`.
 Run by Ananya.
@@ -184,7 +185,7 @@ trained model uses SAM and its prompts, not that pretrained SAM beats a
 model trained without it. Logs: `eval_a150_bypass_no_sam.OU`,
 `eval_a150_bypass_no_prompts.OU` in the run 7 log folder.
 
-### SAM input scale (`scripts/check_sam_scale.py`)
+### SAM input scale (one-off check, script not kept)
 
 20 A-150 images, ESC block 1. Up to N, F_v was L2-normalised before
 the first SAM block (~0.04 per channel vs ~0.43 raw), so the image
