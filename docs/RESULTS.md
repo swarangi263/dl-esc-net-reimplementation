@@ -2,7 +2,7 @@
 
 Zero-shot mIoU (%). Full runs: 80k iterations, batch 4. Runs 1 and 2
 use ViT-L/14 (224px CLIP, position embeddings interpolated to 336);
-runs 3–6 use ViT-L/14@336px.
+runs 3–7 use ViT-L/14@336px.
 
 | Model | Eval method | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
 |---|---|---|---|---|---|---|
@@ -15,10 +15,12 @@ runs 3–6 use ViT-L/14@336px.
 | Ours: run 3 (class softmax, clipping, ViT-L/14@336px, `best.pth` = 80k) | single pass | 28.11 | 14.87 | 55.72 | 96.36 | 77.40 |
 | Ours: pilot (class softmax, no clipping, ViT-L/14, pre-norm VLF, Q/V tuning; stopped at 24.7k of 80k, `best.pth` = 20k) | single pass | 28.07 | 15.27 |  |  |  |
 | Ours: run 4 (class softmax, clipping, ViT-L/14@336px, dense last layer, pre-norm VLF, Q/V tuning, VLF width 384, `best.pth` = 65k) | single pass | 33.26 | 16.86 | 57.83 | 97.03 | 79.77 |
-| Ours: run 4 (same checkpoint) | sliding window | 34.23 | 17.48 | 58.82 | 96.67 | **79.93** |
+| Ours: run 4 (same checkpoint) | sliding window | 34.23 | 17.48 | 58.82 | 96.67 | 79.93 |
 | Ours: run 5 (run 4 + raw F_v, `best.pth` = 80k) | single pass | 33.35 | 16.92 | 57.92 | 96.88 | 78.95 |
 | Ours: run 6 (run 5 + CAT-Seg skip upsampling, `best.pth` = 75k) | single pass | 34.18 | 17.36 | 58.53 | **97.08** | 79.77 |
-| Ours: run 6 (same checkpoint) | sliding window | **35.04** | **17.95** | **59.29** | 96.67 | 79.68 |
+| Ours: run 6 (same checkpoint) | sliding window | 35.04 | 17.95 | 59.29 | 96.67 | 79.68 |
+| Ours: run 7 (run 6 + CAT-Seg augmentation + per-class SAM features in the VLF, `best.pth` = 75k) | single pass | 34.79 | 17.72 | 59.99 | 96.47 | 79.78 |
+| Ours: run 7 (same checkpoint) | sliding window | **36.21** | **18.10** | **61.07** | 96.42 | **79.99** |
 
 Runs 1–3 use a post-norm VLF (`x = norm(x + attn(x))`), the
 standard CLIP last layer (no dense features), fine-tune all CLIP
@@ -44,7 +46,7 @@ window. Training: one 43 h job,
 Run 6 is run 5 with CAT-Seg's skip upsampling in the decoder (ablation
 P; `decoder.skip_upsample` "catseg": learned ConvTranspose2d x2 / x4
 instead of 1x1 conv + bilinear resize; `configs/run6_catseg_skips.yaml`).
-It is our best run: COCO val 48.78 (best at 75k, 48.75 at 80k) vs
+It was our best run before run 7: COCO val 48.78 (best at 75k, 48.75 at 80k) vs
 47.91 for run 5. Single pass vs run 5: A-150 +0.83, PC-459 +0.44,
 PC-59 +0.61, PAS-20 +0.20, PAS-20b +0.82. Sliding window vs run 4
 (the previous main result): A-150 +0.81, PC-459 +0.47, PC-59 +0.47,
@@ -58,6 +60,26 @@ adding new ones. Remaining gap to ESC-Net (sliding window): 6.8
 re-evaluation: 2.8, 5.8, 2.6. Training: one ~43 h job, 1.88 s/it,
 14.5 GB. Run by Ananya. Logs:
 `logs/run6-vitL14-336px-softmaxClass-clip-vlf384-rawfv-catsegskips-batch4/`.
+
+Run 7 is run 6 with CAT-Seg's training augmentation (`data.augment`:
+shortest edge to 384, random 384 crop, colour jitter, flip, image then
+resized to 336) and per-class SAM features in the VLF (ablation L,
+`sam_block.per_class_vlf`; `configs/run7_final.yaml`). COCO val 47.74
+(best at 75k, 47.71 at 80k) vs 48.78 for run 6, so COCO val is lower
+even though the zero-shot scores are higher. Single pass vs run 6: A-150 +0.61, PC-459 +0.36, PC-59 +1.46,
+PAS-20 −0.61, PAS-20b +0.01 (better / worse than run 6 by > 0.5:
+A-150 65 / 54, PC-459 106 / 111, PC-59 33 / 16, PAS-20 0 / 8, PAS-20b
+10 / 7). The PC-59 gain is real: about half comes from *food* (+29.2),
+but it is still ~+1.0 without it. PC-459 has 171 classes at 0 (178 for
+run 6). Sliding window (bf16, as for run 6) vs run 6: A-150 36.21 (+1.17),
+PC-459 18.10 (+0.15), PC-59 61.07 (+1.78), PAS-20 96.42 (−0.25),
+PAS-20b 79.99 (+0.31). Our best on all benchmarks except PAS-20 (run 6
+single pass, 97.08); the clear gains are A-150 and PC-59, the rest are
+within noise. Remaining gap to ESC-Net (sliding window): 5.6 (A-150),
+8.9 (PC-459), 4.5 (PC-59), 1.9 (PAS-20), 6.3 (PAS-20b); to the
+CAT-Seg ViT-L re-evaluation: 1.6, 5.7, 0.9, 0.6, 2.5. Since both changes are made together, their contributions cannot
+be separated. Training: one ~46 h job, 1.99 s/it, 17.1 GB. Logs:
+`logs/run7-vitL14-336px-catsegskips-aug-perclassvlf-batch4/`.
 
 The pilot (logs/pilot-vitL14-prenorm-qv-20k/) tests pre-norm VLF + Q/V
 tuning at L/14 without the dense last layer (standard last block, VLF
