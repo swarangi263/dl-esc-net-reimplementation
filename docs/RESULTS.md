@@ -15,12 +15,12 @@ runs 3–7 use ViT-L/14@336px.
 | Ours: run 3 (class softmax, clipping, ViT-L/14@336px, `best.pth` = 80k) | single pass | 28.11 | 14.87 | 55.72 | 96.36 | 77.40 |
 | Ours: pilot (class softmax, no clipping, ViT-L/14, pre-norm VLF, Q/V tuning; stopped at 24.7k of 80k, `best.pth` = 20k) | single pass | 28.07 | 15.27 |  |  |  |
 | Ours: run 4 (class softmax, clipping, ViT-L/14@336px, dense last layer, pre-norm VLF, Q/V tuning, VLF width 384, `best.pth` = 65k) | single pass | 33.26 | 16.86 | 57.83 | 97.03 | 79.77 |
-| Ours: run 4 (same checkpoint) | sliding window | 34.23 | 17.48 | 58.82 | 96.67 | **79.93** |
+| Ours: run 4 (same checkpoint) | sliding window | 34.23 | 17.48 | 58.82 | 96.67 | 79.93 |
 | Ours: run 5 (run 4 + raw F_v, `best.pth` = 80k) | single pass | 33.35 | 16.92 | 57.92 | 96.88 | 78.95 |
 | Ours: run 6 (run 5 + CAT-Seg skip upsampling, `best.pth` = 75k) | single pass | 34.18 | 17.36 | 58.53 | **97.08** | 79.77 |
-| Ours: run 6 (same checkpoint) | sliding window | 35.04 | **17.95** | 59.29 | 96.67 | 79.68 |
+| Ours: run 6 (same checkpoint) | sliding window | 35.04 | 17.95 | 59.29 | 96.67 | 79.68 |
 | Ours: run 7 (run 6 + CAT-Seg augmentation + per-class SAM features in the VLF, `best.pth` = 75k) | single pass | 34.79 | 17.72 | 59.99 | 96.47 | 79.78 |
-| Ours: run 7 (same checkpoint) | sliding window | **36.21** |  | **61.07** |  |  |
+| Ours: run 7 (same checkpoint) | sliding window | **36.21** | **18.10** | **61.07** | 96.42 | **79.99** |
 
 Runs 1–3 use a post-norm VLF (`x = norm(x + attn(x))`), the
 standard CLIP last layer (no dense features), fine-tune all CLIP
@@ -71,11 +71,13 @@ PAS-20 −0.61, PAS-20b +0.01 (better / worse than run 6 by > 0.5:
 A-150 65 / 54, PC-459 106 / 111, PC-59 33 / 16, PAS-20 0 / 8, PAS-20b
 10 / 7). The PC-59 gain is real: about half comes from *food* (+29.2),
 but it is still ~+1.0 without it. PC-459 has 171 classes at 0 (178 for
-run 6). Sliding window (bf16, as for run 6): A-150 36.21 (+1.17 over
-run 6), PC-59 61.07 (+1.78), our best on both; PC-459, PAS-20 and
-PAS-20b not yet evaluated. Remaining gap to ESC-Net (sliding window):
-5.6 (A-150), 4.5 (PC-59); to the CAT-Seg ViT-L re-evaluation: 1.6,
-0.9. Since both changes are made together, their contributions cannot
+run 6). Sliding window (bf16, as for run 6) vs run 6: A-150 36.21 (+1.17),
+PC-459 18.10 (+0.15), PC-59 61.07 (+1.78), PAS-20 96.42 (−0.25),
+PAS-20b 79.99 (+0.31). Our best on all benchmarks except PAS-20 (run 6
+single pass, 97.08); the clear gains are A-150 and PC-59, the rest are
+within noise. Remaining gap to ESC-Net (sliding window): 5.6 (A-150),
+8.9 (PC-459), 4.5 (PC-59), 1.9 (PAS-20), 6.3 (PAS-20b); to the
+CAT-Seg ViT-L re-evaluation: 1.6, 5.7, 0.9, 0.6, 2.5. Since both changes are made together, their contributions cannot
 be separated. Training: one ~46 h job, 1.99 s/it, 17.1 GB. Logs:
 `logs/run7-vitL14-336px-catsegskips-aug-perclassvlf-batch4/`.
 
