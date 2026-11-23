@@ -43,7 +43,7 @@ The smaller-backbone ablations show why one benchmark is not enough. Per-class S
 ## Slide 8 — Qualitative results on A-150
 **Time: 20 seconds**
 
-These Run 7 examples show the input, ground truth, the raw CLIP correlation and our final prediction from the same checkpoint. The final masks are much less fragmented and follow the scene layout. The last example still has spurious regions around the tables and misses small objects.
+Here is a qualitative comparison of Run 7 results. The rows show the input, ground truth, raw CLIP correlation prediction, and final segmentation from the same checkpoint. The final masks are less fragmented and better reflect the large regions in these scenes. The last example still contains spurious regions around the tables and misses small objects. The thin table legs are black in the ground truth, so those pixels are ignored in evaluation. This comparison illustrates the complete refinement pathway: the raw CLIP prediction precedes both the ESC blocks and decoder.
 
 ## Slide 9 — Conclusion
 **Time: 20 seconds**
