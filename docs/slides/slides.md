@@ -56,289 +56,190 @@ style: |
 
 # Reimplementing<br>ESC-Net
 
-<p class="sub">Reimplementation of <em>Effective SAM Combination for Open-Vocabulary Semantic Segmentation</em> (Lee et al., CVPR 2025 · arXiv:2411.14723)</p>
+<p class="sub">Reimplementation of <em>Effective SAM Combination for Open-Vocabulary Semantic Segmentation</em><br>(https://arxiv.org/abs/2411.14723)</p>
 
-Jain Tejasvita, Priyanka Srinivas,
+Jain Tejasvita, Priyanka Srinivas,<br>
 Tirumala Anil Ananya, Satpute Swarangi Sandeep
 
 <p class="small">AI6103 Deep Learning &amp; Applications<br>Nanyang Technological University</p>
 
 <!--
-[~10 s]
-Hi everyone. We rebuilt ESC-Net, a CVPR 2025 open-vocabulary segmentation model, from scratch in PyTorch. I'll cover how it works, what we had to decide ourselves, how close we got, and what our experiments say about SAM.
+TIME: 15 seconds
+We reimplemented ESC-Net, based on Effective SAM Combination for Open-Vocabulary Semantic Segmentation. We will explain the model, the choices behind our seven training runs, and what the final benchmark results tell us about reproducing the paper.
+Paper: https://arxiv.org/abs/2411.14723. Cover wording and author order follow the user’s reference image.
 -->
 
 ---
 
 # Segmentation from category names
-## Any list of words in → a label for every pixel out
 
 <div class="full">
 
-![](docs/figures/slides/task.png)
+![w:1140](../figures/slides/task.png)
 
 </div>
 
-<div class="cols" style="grid-template-columns: 1fr 1fr 1.25fr; gap: 14px; margin-top: 10px;">
-<div class="card">
+## CLIP supplies category meaning. SAM refines spatial features.
 
-### <span class="chip clip">CLIP</span> knows *what*
-Matches patches to words, but its maps are coarse
-
-</div>
-<div class="card">
-
-### <span class="chip sam">SAM</span> knows *where*
-Sharp masks from prompts, but can't name a class
-
-</div>
-<div class="card">
-
-### <span class="chip new">ESC-Net</span> combines them
-CLIP maps become **pseudo prompts** for SAM's decoder blocks. SAM's heavy image encoder is never run
-
-</div>
-</div>
-
-<span class="muted">Train on COCO-Stuff (171 classes) → test zero-shot on 5 benchmarks with 20 to 459 classes</span>
+<p class="muted">Assign a semantic category to every pixel, without target-dataset fine-tuning.</p>
 
 <!--
-[~30 s]
-The task: give the model an image and any list of class names, and it labels every pixel. The vocabulary changes at test time, so there is no fixed output layer. We train on COCO-Stuff and test zero-shot on five other benchmarks.
-CLIP knows what is in the image but localises poorly. SAM draws sharp masks but cannot name anything. ESC-Net turns CLIP's similarity maps into fake prompts that drive SAM's lightweight decoder blocks, so it never runs SAM's expensive image encoder.
+TIME: 30 seconds
+The task is to assign a category to every pixel using names supplied at inference. We train on COCO-Stuff, then evaluate on five target benchmarks without additional fine-tuning. CLIP connects language to image features, but its global pretraining does not directly provide detailed segmentation. SAM uses spatial prompts, but does not independently assign arbitrary category names. ESC-Net connects these capabilities by generating prompts automatically from image–text correlations.
+Source: DL_Report (1).pdf supplied by the user, main report and appendix. 
+Visual source: repository docs/figures/slides/task.png. The image illustrates image input, supplied class names, and segmentation output.
 -->
 
 ---
 
-# Our pipeline: four ESC blocks on CLIP features
+# The ESC-Net implementation
 
 <div class="full">
 
-![](docs/figures/escnet_architecture.png)
+![w:1150](../figures/escnet_architecture.png)
 
 </div>
 
-<span class="chip clip">CLIP image/text</span><span class="arrow">→</span><span class="chip clip">cosine correlation</span><span class="arrow">→</span><span class="chip new">PPG: k-means, ≤5 points + masks / class</span><span class="arrow">→</span><span class="chip sam">SAM two-way blocks</span><span class="arrow">→</span><span class="chip new">VLF: Swin + language attn</span><span class="arrow">→</span><span class="chip new">U-Net decoder</span>
+## Four ESC blocks. SAM image encoder omitted.
 
-<span class="muted">■ blue = pretrained CLIP · ■ orange = pretrained SAM · ■ teal = new layers we built and trained · repeated ×4 with a residual correlation update</span>
+Run 7 uses per-class VLF guidance; the inter-block feature remains a class mean.
+
+<p class="muted">Class-mean fusion adapts the paper's concatenation step and is not generally equivalent.</p>
 
 <!--
-[~40 s]
-Here is our implementation. CLIP encodes the image and the class names, and their cosine similarity gives one map per class.
-In each ESC block, the Pseudo Prompt Generator thresholds those maps and runs k-means to get up to five points and masks per class. Those go into pretrained SAM decoder blocks along with the CLIP features.
-Vision-Language Fusion then refines each class map, using window attention over space and attention over the class names. The result is added back to the correlation, and this repeats four times. A small U-Net decoder with CLIP skip connections produces the final masks.
+TIME: 50 seconds
+CLIP first produces image features and text features. Their cosine similarity gives a spatial correlation map for each class. The pseudo prompt generator thresholds and clusters these maps into points and masks. SAM’s prompt encoder and two-way transformer use these prompts to refine the image features. Vision–language fusion combines the refined features with the correlations and text guidance. Four ESC blocks repeat this process before a decoder with CLIP skip connections predicts the masks. We omit SAM’s image encoder. Run seven supplies per-class SAM features to VLF, while retaining the class mean between blocks. One important adaptation is class-mean fusion: we average the class-conditioned SAM features before projection, while the paper describes concatenation. This supports variable vocabulary sizes, but is not generally equivalent to the published equation.
+Source: DL_Report (1).pdf supplied by the user, main report and appendix. Architecture asset: docs/figures/escnet_architecture.png.
 -->
 
 ---
 
+# Seven full training runs
+
 <style scoped>
-table { font-size: 22px; width: 100%; margin-top: 14px; }
-th { padding: 10px 14px; }
-td { padding: 11px 14px; }
-.big { font-size: 64px; }
-.foot { margin-top: 22px; font-size: 22px; }
+table { width: 100%; font-size: 23px; }
+td, th { padding: 10px 12px; }
 </style>
 
-# What the paper left for us to decide
-
-| Gap in the paper | Our reconstruction |
+| Run | Main configuration change |
 |---|---|
-| Fusing a *variable* number of per-class SAM outputs | Class **mean** + 1×1 conv (order-invariant; paper writes concatenation) |
-| 4 ESC blocks, but SAM has only 2 decoder layers | Initialise from SAM layers 0, 1, 0, 1, each fine-tuned separately |
-| PPG softmax axis, temperature, threshold | Softmax over classes, T = 0.01, α = 0.5; empty clusters masked |
-| Progressive refinement between blocks | C ← C + h(E), with h **zero-initialised** |
-| Dense CLIP features, fine-tuning, training recipe | CAT-Seg: value-path last layer, Q/V tuning, BCE, cosine LR, 80k × batch 4 |
-| 171–459 classes on one 40 GB A100 | Chunks of 16 classes + activation checkpointing, bf16 |
+| 1 | 224px CLIP, standard features, post-norm VLF |
+| 2 | Spatial prompt softmax and gradient clipping |
+| 3 | Native 336px CLIP, class softmax restored |
+| 4 | Dense features, pre-norm, Q/V tuning, VLF width 384 |
+| 5 | Raw vision input replaces L2-normalized input |
+| 6 | Learned upsampling in decoder skip pathways |
+| 7 | Training augmentation and per-class SAM guidance in VLF |
 
-<div class="cols foot" style="grid-template-columns: auto 1fr; gap: 18px; align-items: center;">
-<div class="big">454M</div>
-<div>parameters in our ViT-L model vs <b>451.3M</b> in the paper. Every setting is tagged <code>[paper]</code> or <code>[not in paper]</code> in <code>configs/escnet.yaml</code></div>
-</div>
+<p class="muted">COCO-Stuff, 336 × 336, batch four, 80k budget, NSCC A100. Run 7 selects its 75k checkpoint.</p>
 
 <!--
-[~30 s]
-The paper describes the architecture but not every detail, so much of the project was filling gaps. SAM gives one feature map per class, and we average them so any vocabulary size works. SAM has two decoder layers but ESC-Net needs four blocks, so we initialise them 0, 1, 0, 1. The prompt settings were our choice, and where the paper points to CAT-Seg, we followed CAT-Seg's code. Our final model has 454 million parameters, almost exactly the paper's 451.
+TIME: 40 seconds
+We trained seven full configurations on NSCC A100 GPUs, using 336-pixel inputs, batch size four, and an 80-thousand-iteration budget. Runs one to three establish the implementation and native-resolution backbone. Run four combines dense features, pre-normalization, query/value-only tuning, and a narrower VLF. Run five retains raw vision magnitudes. Run six adds learned skip upsampling. Run seven adds crop, color, and flip augmentation together with per-class SAM guidance. Its VLF receives each class’s own SAM features, while the next ESC block still receives the shared mean. We cannot separate these two changes.
+Source: docs/RESULTS.md at 2d30f3b.
 -->
 
 ---
+
+# Run 7 leads on four of five benchmarks
 
 <style scoped>
-.cols { grid-template-columns: 1.55fr 1fr; gap: 18px; }
-table { font-size: 19px; width: 100%; }
-td { padding: 8px 10px; }
-.callout { font-size: 19px; }
+table { width: 100%; font-size: 23px; }
+td, th { padding: 10px 12px; }
 </style>
 
-# Six full training runs, one big step
+| Model / inference | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
+|---|---:|---:|---:|---:|---:|
+| Run 6 / single | 34.18 | 17.36 | 58.53 | **97.08** | 79.77 |
+| Run 6 / sliding | 35.04 | 17.95 | 59.29 | 96.67 | 79.68 |
+| Run 7 / single | 34.79 | 17.72 | 59.99 | 96.47 | 79.78 |
+| Run 7 / sliding | **36.21** | **18.10** | **61.07** | 96.42 | **79.99** |
+| CAT-Seg / re-evaluated | 37.79 | 23.76 | 61.93 | 96.97 | 82.45 |
+| ESC-Net / published | 41.80 | 27.00 | 65.60 | 98.30 | 86.30 |
 
-## ViT-L/14 · COCO-Stuff · 80k iterations · batch 4 · 336 px · ~2 days each on NSCC A100
+## Run 7 vs Run 6, sliding windows: +1.17 A-150, +1.78 PC-59
 
-<div class="cols">
-<div>
-
-![](docs/figures/slides/runs_a150.png)
-
-</div>
-<div>
-
-| Run | What changed |
-|---|---|
-| 1 | Baseline (224px CLIP, resized) |
-| 2 | Spatial softmax + grad clipping |
-| 3 | 336px CLIP, class softmax |
-| 4 | **Dense CLIP + pre-norm VLF 384 + Q/V tuning** |
-| 5 | Raw (unnormalised) F<sub>v</sub> |
-| 6 | **Learned skip upsampling (ablation P)** |
-
-<div class="callout">A pilot with pre-norm + Q/V alone matched runs 1–3 → the jump comes from <b>dense CLIP features</b> and the narrower VLF</div>
-
-</div>
-</div>
+<p class="muted">mIoU (%). Bold marks our best results. CAT-Seg uses released ViT-L weights and its original sliding-window code on our data.</p>
 
 <!--
-[~35 s]
-We trained six full ViT-Large models. Runs 1 to 3 tried the softmax axis and CLIP resolution, and all landed around 28 on ADE-150.
-Run 4 was the big step, plus 5 points: dense CLIP features, pre-norm fusion, Q/V-only tuning and a narrower fusion width. A pilot showed the gain comes from the dense features and width.
-Run 5 changed feature normalisation and made no difference. Run 6 added learned skip upsampling, which won our small-scale ablations, and it gave another 0.8, reaching 35.0 with sliding windows.
+TIME: 50 seconds
+Run seven’s completed sliding-window evaluation reaches 36.21 on A-150, 18.10 on PC-459, 61.07 on PC-59, 96.42 on PAS-20, and 79.99 on PAS-20b. These are our strongest recorded scores on four of the five benchmarks. Compared with Run six’s sliding windows, the gains are 1.17, 0.15, and 1.78 points on the three contextual datasets, and 0.31 on PAS-20b. PAS-20 decreases by 0.25, and Run six’s single-pass score of 97.08 remains our best there. We still fall below published ESC-Net. CAT-Seg re-evaluation reveals a PC-59 discrepancy, so we interpret that remaining gap cautiously.
+Sources: docs/RESULTS.md at 2d30f3b; final Run 7 sliding-window PC-459, PAS-20 and PAS-20b scores supplied by the user in chat.
 -->
 
 ---
 
-<style scoped>
-.cols { grid-template-columns: 1.15fr 1fr; gap: 18px; margin-top: 14px; }
-table { font-size: 20px; width: 100%; }
-th { padding: 9px 6px; font-size: 17px; white-space: nowrap; }
-td:first-child { white-space: nowrap; }
-td { padding: 10px 8px; }
-.callout { font-size: 20px; margin-top: 16px; }
-</style>
+# Ablation gains depend on the benchmark
 
-# Run 6 is our best model; the gap grows with vocabulary
-## Best of six runs vs. CAT-Seg and the published ESC-Net (zero-shot mIoU, %)
+<p class="muted">ViT-B/16, nominal 20k budget. Change from reference I in mIoU points.</p>
 
-<div class="cols">
-<div>
+| Modification | A-150 | PC-459 |
+|---|---:|---:|
+| Per-class SAM guidance | +0.41 | −0.14 |
+| Raw vision input | +0.27 | −0.04 |
+| Learned skip upsampling | +0.89 | −0.15 |
 
-| mIoU (%) | A-150 | PC-459 | PC-59 | PAS-20 | PAS-20b |
-|---|---|---|---|---|---|
-| Run 4, sliding | 34.23 | 17.48 | 58.82 | 96.67 | 79.93 |
-| **Run 6, single** | **34.18** | **17.36** | **58.53** | **97.08** | **79.77** |
-| **Run 6, sliding** | **35.04** | **17.95** | **59.29** | **96.67** | **79.68** |
-| CAT-Seg (ours) | 37.79 | 23.76 | 61.93 | 96.97 | 82.45 |
-| ESC-Net (paper) | 41.80 | 27.00 | 65.60 | 98.30 | 86.30 |
+## Learned skips vs their raw-input parent: +0.62 A-150, −0.11 PC-459
 
-<div class="callout warn"><b>Evaluation check:</b> released CAT-Seg weights match their paper within 0.11 on 4/5 benchmarks, but <b>PC-59 is 1.1–1.4 low</b>, which points to our PC-59 label conversion, not the model</div>
+SAM bypass lowers A-150 by **1.33 points** with per-class guidance.
 
-</div>
-<div>
-
-![](docs/figures/slides/gap_share.png)
-
-</div>
-</div>
+<p class="muted">Individual runs without repeated-seed uncertainty estimates. Bypass changes inference on the same checkpoint, without retraining.</p>
 
 <!--
-[~40 s]
-Run 6 is our best model: 35.0 on ADE-150 and 18.0 on PC-459 with sliding windows, and 97.1 on PASCAL-20 in a single pass.
-The chart shows each score as a share of the published ESC-Net. On 20 classes we're at 98 percent. As the vocabulary grows, we fall further behind, down to 66 percent on 459 classes. The black ticks show CAT-Seg, which our model is meant to beat, and it is still ahead of us.
-To make sure this is real, we re-ran released CAT-Seg weights on our data. Four benchmarks match their paper, so our evaluation is sound. PC-59 is off by more than a point, which points to our label conversion.
+TIME: 45 seconds
+The smaller-backbone ablations show why one benchmark is not enough. Per-class SAM guidance, raw vision input, and learned skip upsampling all improve A-150 relative to reference I, but slightly reduce PC-459. Learned skips build on the raw-input configuration, so their direct effect is plus 0.62 on A-150 and minus 0.11 on PC-459. SAM bypass also depends on the connection: per-class guidance drops from 26.49 to 25.16 when SAM is bypassed. These tests remove a pathway only during evaluation. They are not separately trained models without SAM, and individual runs do not establish statistical significance.
+Source: DL_Report (1).pdf supplied by the user, main report and appendix. Reference I: A-150 26.08, PC-459 12.60. Skip upsampling builds on raw-input experiment O. Chart values are mIoU percentage points.
 -->
 
 ---
 
-# What the refinement actually does
+# Qualitative results on A-150
 
 <div style="text-align: center;">
 
-![h:540](docs/figures/slides/qualitative.png)
+![h:430](../figures/qualitative_a150_run7.png)
 
 </div>
 
-<span class="muted">Same Run 6 checkpoint. "CLIP correlation only" = argmax of its CLIP correlation before the ESC blocks and decoder.</span>
+## Run 7 reduces fragmentation in these examples
+
+<p class="muted">Cluttered objects remain difficult. Raw CLIP precedes both ESC blocks and the decoder.</p>
 
 <!--
-[~25 s]
-This shows what the ESC blocks and decoder add. The third column is the argmax of CLIP's correlation from the same trained model, before any refinement: noisy and blotchy. The last column is our full model. Regions become clean and boundaries follow the objects: on the beach, mIoU goes from 69 to 95; on the playground, from 60 to 80. Small objects like the sink items are still hard.
+TIME: 40 seconds
+These are the updated Run seven examples. The rows show the input, ground truth, raw CLIP correlation prediction, and final segmentation from the same checkpoint. The final masks are less fragmented and better reflect the large regions in these scenes. The last example still contains spurious regions around the tables and misses small objects. The thin table legs are black in the ground truth, so those pixels are ignored in evaluation. This comparison illustrates the complete refinement pathway: the raw CLIP prediction precedes both the ESC blocks and decoder, so it does not isolate SAM’s contribution.
+Sources: user-supplied qualitative_a150_run7.png and DL_Report (2).pdf, Figure 3.
 -->
 
 ---
 
-# Ablations: what helps, and does SAM?
-
-## ViT-B/16 · 20k iterations · one seed (grey band ≈ ±0.5 noise)
-
-<div class="cols">
-<div>
-
-![](docs/figures/ablations_b16.png)
-
-</div>
-<div>
-
-![](docs/figures/slides/sam_check.png)
-
-</div>
-</div>
-
-<div class="cols" style="gap: 14px;">
-<div class="callout">Most changes are within noise and benchmark-dependent. <b>P (skip upsampling)</b> stood out (+0.89 A-150) and <b>transferred to ViT-L</b>: Run 6 = +0.83 over Run 5</div>
-<div class="callout warn"><b>Pretrained SAM ≈ random SAM</b> in our model (paper: +13.4). Only per-class guidance relies on SAM. Likely cause: just <b>~12% of classes get a prompt</b></div>
-</div>
-
-<!--
-[~40 s]
-To test ideas cheaply, we ran short ViT-Base ablations. On the left, most changes sit inside the noise band and help one benchmark but not the other. Skip upsampling, P, stood out, and when we scaled it up as Run 6 it gave the same gain at full size, so the small experiments do predict.
-On the right is ESC-Net's central claim, that SAM helps. Swapping pretrained SAM for random weights changes almost nothing, where the paper reports 13 points. Skipping SAM at test time also changes nothing, except in model L, where each class gets its own SAM feature. Our best explanation: only about 12 percent of classes receive any prompt, so SAM has little to refine.
--->
-
----
+<!-- _class: title -->
 
 <style scoped>
-.card { padding: 22px 22px; min-height: 230px; }
-.card h3 { font-size: 23px; margin-top: 10px; }
-.card p { font-size: 21px; }
-.big { font-size: 72px; }
-h3 { font-size: 24px; margin-top: 26px; }
-li { font-size: 23px; margin: 8px 0; }
+h1 { font-size: 40px !important; }
+h2 { color: #9fd3d8; }
+table { font-size: 23px; width: 100%; }
+td { background: #132b42; color: white; padding: 8px 12px; }
 </style>
 
-# Key findings and next steps
-## A working, documented reimplementation, with a remaining gap we can now locate
+# What the reproduction establishes
 
-<div class="cols" style="grid-template-columns: 1fr 1fr 1fr; gap: 16px;">
-<div class="card">
+## Run 7: our strongest scores on four benchmarks
 
-<div class="big">35.04</div>
+| Benchmark | Run 7 vs Run 6, sliding-window mIoU points |
+|---|---:|
+| A-150 | +1.17 |
+| PC-459 | +0.15 |
+| PC-59 | +1.78 |
+| PAS-20 | −0.25 |
+| PAS-20b | +0.31 |
 
-### A-150, our best (Run 6)
-+6.8 over our first run; 2.8 below CAT-Seg, 6.8 below the paper
+Below published ESC-Net. Augmentation and SAM guidance change together.
 
-</div>
-<div class="card">
-
-<div class="big">+5</div>
-
-### from dense CLIP features
-The biggest lever by far; other changes are small and benchmark-dependent
-
-</div>
-<div class="card">
-
-<div class="big">≈ 0</div>
-
-### gain from pretrained SAM
-The paper's main claim doesn't reproduce yet; few classes get prompts
-
-</div>
-</div>
-
-### Next
-- **Denser pseudo prompts** so SAM sees more classes; per-class SAM fusion at ViT-L
-- **Fix PC-59 label conversion**; per-class IoU on A-150 / PC-459 to locate the large-vocabulary gap
-- Repeated seeds, so small ablation differences can be trusted
+<p class="small">PAS-20 remains strongest with Run 6 single pass. Single-run measurements limit causal conclusions.</p>
 
 <!--
-[~25 s]
-To sum up: we have a working, documented reimplementation. Our best model reaches 35 on ADE-150, about 7 points above our first run but still below the paper. Dense CLIP features were the biggest win, and the SAM benefit the paper reports doesn't yet show up in our model.
-Next, we want denser prompts so SAM actually sees most classes, a fix for the PC-59 conversion, and repeated seeds. Thank you, happy to take questions.
+TIME: 30 seconds
+The completed evaluation shows that Run seven achieves our strongest recorded results on four of five benchmarks. Compared with Run six using the same sliding-window inference mode, A-150 improves by 1.17 points, PC-459 by 0.15, PC-59 by 1.78, and PAS-20b by 0.31. PAS-20 decreases by 0.25, with Run six’s single-pass score remaining our strongest there. We still trail published ESC-Net. Because augmentation and per-class SAM guidance change together, these results support their combined configuration rather than either component alone. Thank you.
+Sources: docs/RESULTS.md and final Run 7 sliding-window scores supplied by the user. Chart compares the same inference mode for both runs.
 -->
